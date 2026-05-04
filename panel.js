@@ -127,6 +127,78 @@
     );
   }
 
+  // ---------- Settings i18n -------------------------------------------------
+  const SET_T = {
+    en: {
+      title: 'Recap settings', close: 'Close', done: 'Done',
+      tabApi: 'API key', tabSummary: 'Summaries', tabPrivacy: 'Privacy & data', tabAbout: 'About',
+      footSync: 'Settings sync to your Chrome account.',
+      apiKeyTitle: 'OpenAI API key',
+      apiKeyHint: "Generate a key at platform.openai.com. It's stored locally in your browser and never sent to anyone but OpenAI.",
+      keySaved: 'Key saved', keyUnsaved: 'Unsaved changes', keyInvalid: 'Invalid format (must start with sk-)',
+      saveKey: 'Save key', removeKey: 'Remove', getKey: 'Get an OpenAI API key',
+      summaryLangTitle: 'Summary language', summaryLangHint: 'Language used for the generated summary.',
+      uiLangTitle: 'Interface language',
+      playbackTitle: 'Playback',
+      skipSponsors: 'Auto-skip sponsors', skipSponsorsDesc: 'Automatically jump past sponsored segments while watching.',
+      dataTitle: 'Data', dataHint: 'Recap stores nothing on its own servers. Settings live in your Chrome account; transcripts and summaries stay on this device.',
+      apiKeyLabel: 'API key', configured: 'Configured', notSet: 'Not set', clear: 'Clear',
+      resetLabel: 'Reset all settings', resetDesc: 'Wipe API key, language and playback preferences.', reset: 'Reset',
+      aboutNote: 'Recap analyzes YouTube transcripts and generates inline summaries with per-claim fact-checking. It runs entirely in your browser using your own OpenAI API key.',
+    },
+    fr: {
+      title: 'Paramètres Recap', close: 'Fermer', done: 'Terminer',
+      tabApi: 'Clé API', tabSummary: 'Résumés', tabPrivacy: 'Confidentialité', tabAbout: 'À propos',
+      footSync: 'Les paramètres sont synchronisés avec votre compte Chrome.',
+      apiKeyTitle: 'Clé API OpenAI',
+      apiKeyHint: "Générez une clé sur platform.openai.com. Elle est stockée localement dans votre navigateur et n'est jamais envoyée à personne d'autre qu'OpenAI.",
+      keySaved: 'Clé enregistrée', keyUnsaved: 'Modifications non sauvegardées', keyInvalid: 'Format invalide (doit commencer par sk-)',
+      saveKey: 'Enregistrer', removeKey: 'Supprimer', getKey: 'Obtenir une clé API OpenAI',
+      summaryLangTitle: 'Langue des résumés', summaryLangHint: 'Langue utilisée pour les résumés générés.',
+      uiLangTitle: "Langue de l'interface",
+      playbackTitle: 'Lecture',
+      skipSponsors: 'Ignorer les sponsors', skipSponsorsDesc: 'Passer automatiquement les segments sponsorisés.',
+      dataTitle: 'Données', dataHint: "Recap ne stocke rien sur ses propres serveurs. Les paramètres sont dans votre compte Chrome ; les transcriptions et résumés restent sur cet appareil.",
+      apiKeyLabel: 'Clé API', configured: 'Configurée', notSet: 'Non définie', clear: 'Effacer',
+      resetLabel: 'Réinitialiser', resetDesc: 'Supprimer la clé API, la langue et les préférences de lecture.', reset: 'Réinitialiser',
+      aboutNote: "Recap analyse les transcriptions YouTube et génère des résumés avec vérification des faits. Il fonctionne entièrement dans votre navigateur avec votre propre clé API OpenAI.",
+    },
+    es: {
+      title: 'Ajustes de Recap', close: 'Cerrar', done: 'Listo',
+      tabApi: 'Clave API', tabSummary: 'Resúmenes', tabPrivacy: 'Privacidad', tabAbout: 'Acerca de',
+      footSync: 'Los ajustes se sincronizan con tu cuenta de Chrome.',
+      apiKeyTitle: 'Clave API de OpenAI',
+      apiKeyHint: 'Genera una clave en platform.openai.com. Se almacena localmente en tu navegador y nunca se envía a nadie más que a OpenAI.',
+      keySaved: 'Clave guardada', keyUnsaved: 'Cambios sin guardar', keyInvalid: 'Formato inválido (debe empezar por sk-)',
+      saveKey: 'Guardar clave', removeKey: 'Eliminar', getKey: 'Obtener una clave API de OpenAI',
+      summaryLangTitle: 'Idioma de los resúmenes', summaryLangHint: 'Idioma utilizado para los resúmenes generados.',
+      uiLangTitle: 'Idioma de la interfaz',
+      playbackTitle: 'Reproducción',
+      skipSponsors: 'Omitir patrocinadores', skipSponsorsDesc: 'Saltar automáticamente los segmentos patrocinados.',
+      dataTitle: 'Datos', dataHint: 'Recap no almacena nada en sus propios servidores. Los ajustes están en tu cuenta de Chrome; las transcripciones y resúmenes permanecen en este dispositivo.',
+      apiKeyLabel: 'Clave API', configured: 'Configurada', notSet: 'No definida', clear: 'Borrar',
+      resetLabel: 'Restablecer ajustes', resetDesc: 'Eliminar la clave API, el idioma y las preferencias de reproducción.', reset: 'Restablecer',
+      aboutNote: 'Recap analiza transcripciones de YouTube y genera resúmenes con verificación de hechos. Funciona completamente en tu navegador con tu propia clave API de OpenAI.',
+    },
+    de: {
+      title: 'Recap-Einstellungen', close: 'Schließen', done: 'Fertig',
+      tabApi: 'API-Schlüssel', tabSummary: 'Zusammenfassungen', tabPrivacy: 'Datenschutz', tabAbout: 'Über',
+      footSync: 'Einstellungen werden mit Ihrem Chrome-Konto synchronisiert.',
+      apiKeyTitle: 'OpenAI API-Schlüssel',
+      apiKeyHint: 'Erstellen Sie einen Schlüssel auf platform.openai.com. Er wird lokal in Ihrem Browser gespeichert und nie an jemand anderen als OpenAI gesendet.',
+      keySaved: 'Schlüssel gespeichert', keyUnsaved: 'Nicht gespeicherte Änderungen', keyInvalid: 'Ungültiges Format (muss mit sk- beginnen)',
+      saveKey: 'Schlüssel speichern', removeKey: 'Entfernen', getKey: 'Einen OpenAI API-Schlüssel erhalten',
+      summaryLangTitle: 'Zusammenfassungssprache', summaryLangHint: 'Sprache für die generierten Zusammenfassungen.',
+      uiLangTitle: 'Oberflächensprache',
+      playbackTitle: 'Wiedergabe',
+      skipSponsors: 'Sponsoren überspringen', skipSponsorsDesc: 'Gesponserte Segmente automatisch überspringen.',
+      dataTitle: 'Daten', dataHint: 'Recap speichert nichts auf eigenen Servern. Einstellungen liegen in Ihrem Chrome-Konto; Transkripte und Zusammenfassungen bleiben auf diesem Gerät.',
+      apiKeyLabel: 'API-Schlüssel', configured: 'Konfiguriert', notSet: 'Nicht gesetzt', clear: 'Löschen',
+      resetLabel: 'Einstellungen zurücksetzen', resetDesc: 'API-Schlüssel, Sprache und Wiedergabepräferenzen löschen.', reset: 'Zurücksetzen',
+      aboutNote: 'Recap analysiert YouTube-Transkripte und generiert inline Zusammenfassungen mit Faktenprüfung. Es läuft vollständig in Ihrem Browser mit Ihrem eigenen OpenAI API-Schlüssel.',
+    },
+  };
+
   // ---------- Settings modal ------------------------------------------------
   let settingsOverlay = null;
 
@@ -150,16 +222,17 @@
     document.body.appendChild(settingsOverlay);
 
     function render() {
+      const t = SET_T[state.uiLanguage] || SET_T.en;
       modal.innerHTML = '';
 
       // Header
       modal.appendChild(el('header', { class: 'recap-set-head' },
         el('div', { class: 'recap-set-title-wrap' },
           el('span', { class: 'recap-set-title-icon', html: ICONS.settings }),
-          el('h2', { class: 'recap-set-title' }, 'Recap settings')
+          el('h2', { class: 'recap-set-title' }, t.title)
         ),
         el('button', {
-          class: 'recap-set-close', title: 'Close', html: ICONS.close,
+          class: 'recap-set-close', title: t.close, html: ICONS.close,
           onclick: closeSettings
         })
       ));
@@ -170,42 +243,41 @@
       // Sidebar tabs
       const nav = el('nav', { class: 'recap-set-nav' });
       [
-        { v: 'api',     l: 'API key',         icon: ICONS.sparkle },
-        { v: 'summary', l: 'Summaries',       icon: ICONS.extension },
-        { v: 'privacy', l: 'Privacy & data',  icon: ICONS.info },
-        { v: 'about',   l: 'About',           icon: ICONS.question },
-      ].forEach(t => {
+        { v: 'api',     l: t.tabApi,     icon: ICONS.sparkle },
+        { v: 'summary', l: t.tabSummary, icon: ICONS.extension },
+        { v: 'privacy', l: t.tabPrivacy, icon: ICONS.info },
+        { v: 'about',   l: t.tabAbout,   icon: ICONS.question },
+      ].forEach(tab => {
         nav.appendChild(el('button', {
-          class: 'recap-set-nav-item' + (activeTab === t.v ? ' on' : ''),
-          html: t.icon + '<span>' + t.l + '</span>',
-          onclick: () => { activeTab = t.v; render(); }
+          class: 'recap-set-nav-item' + (activeTab === tab.v ? ' on' : ''),
+          html: tab.icon + '<span>' + tab.l + '</span>',
+          onclick: () => { activeTab = tab.v; render(); }
         }));
       });
       body.appendChild(nav);
 
       // Panel
       const panelEl = el('div', { class: 'recap-set-panel' });
-      if (activeTab === 'api') panelEl.appendChild(renderApiTab());
-      if (activeTab === 'summary') panelEl.appendChild(renderSummaryTab());
-      if (activeTab === 'privacy') panelEl.appendChild(renderPrivacyTab());
-      if (activeTab === 'about') panelEl.appendChild(renderAboutTab());
+      if (activeTab === 'api') panelEl.appendChild(renderApiTab(t));
+      if (activeTab === 'summary') panelEl.appendChild(renderSummaryTab(t));
+      if (activeTab === 'privacy') panelEl.appendChild(renderPrivacyTab(t));
+      if (activeTab === 'about') panelEl.appendChild(renderAboutTab(t));
       body.appendChild(panelEl);
 
       modal.appendChild(body);
 
       // Footer
       modal.appendChild(el('footer', { class: 'recap-set-foot' },
-        el('span', { class: 'recap-set-foot-l', html: ICONS.info + '<span>Settings sync to your Chrome account.</span>' }),
+        el('span', { class: 'recap-set-foot-l', html: ICONS.info + '<span>' + t.footSync + '</span>' }),
         el('div', { class: 'recap-set-foot-actions' },
-          el('button', { class: 'recap-set-btn ghost', onclick: closeSettings }, 'Done')
+          el('button', { class: 'recap-set-btn ghost', onclick: closeSettings }, t.done)
         )
       ));
     }
 
-    function renderApiTab() {
+    function renderApiTab(t) {
       const wrap = el('div', { class: 'recap-set-groups' });
 
-      // API key group
       const keyStatus = state.openaiApiKey
         ? (keyTouched ? 'unsaved' : 'saved')
         : (keyTouched ? 'unsaved' : 'empty');
@@ -235,9 +307,9 @@
           : (keyTouched ? 'unsaved' : 'empty');
         statusEl.className = 'recap-set-key-status status-' + s;
         statusEl.innerHTML =
-          s === 'saved'   ? ICONS.check + '<span>Key saved</span>' :
-          s === 'unsaved' ? ICONS.info + '<span>Unsaved changes</span>' :
-          s === 'invalid' ? ICONS.warn + '<span>Invalid format (must start with sk-)</span>' :
+          s === 'saved'   ? ICONS.check + '<span>' + t.keySaved + '</span>' :
+          s === 'unsaved' ? ICONS.info  + '<span>' + t.keyUnsaved + '</span>' :
+          s === 'invalid' ? ICONS.warn  + '<span>' + t.keyInvalid + '</span>' :
           '';
         saveBtn.disabled = !state.openaiApiKey || !keyTouched;
         removeBtn.style.display = state.openaiApiKey || keyInput.value ? '' : 'none';
@@ -245,12 +317,12 @@
 
       const saveBtn = el('button', {
         class: 'recap-set-btn primary',
-        html: ICONS.save + '<span>Save key</span>',
+        html: ICONS.save + '<span>' + t.saveKey + '</span>',
         onclick: () => {
           if (!state.openaiApiKey) { return; }
           if (!state.openaiApiKey.startsWith('sk-')) {
             statusEl.className = 'recap-set-key-status status-invalid';
-            statusEl.innerHTML = ICONS.warn + '<span>Invalid format (must start with sk-)</span>';
+            statusEl.innerHTML = ICONS.warn + '<span>' + t.keyInvalid + '</span>';
             return;
           }
           if (storage) storage.set({ openaiApiKey: state.openaiApiKey });
@@ -261,7 +333,7 @@
 
       const removeBtn = el('button', {
         class: 'recap-set-btn danger ghost',
-        html: ICONS.cross + '<span>Remove</span>',
+        html: ICONS.cross + '<span>' + t.removeKey + '</span>',
         onclick: () => {
           state.openaiApiKey = '';
           keyInput.value = '';
@@ -273,8 +345,8 @@
 
       wrap.appendChild(el('section', { class: 'recap-set-group' },
         el('header', { class: 'recap-set-group-head' },
-          el('h3', { class: 'recap-set-group-title' }, 'OpenAI API key'),
-          el('p', { class: 'recap-set-group-hint' }, 'Generate a key at platform.openai.com. It\'s stored locally in your browser and never sent to anyone but OpenAI.')
+          el('h3', { class: 'recap-set-group-title' }, t.apiKeyTitle),
+          el('p', { class: 'recap-set-group-hint' }, t.apiKeyHint)
         ),
         el('div', { class: 'recap-set-group-body' },
           el('div', { class: 'recap-set-key' },
@@ -288,91 +360,76 @@
         )
       ));
 
-      // Get a key link
       wrap.appendChild(el('section', { class: 'recap-set-group' },
         el('a', {
           class: 'recap-set-link',
           href: 'https://platform.openai.com/api-keys',
           target: '_blank', rel: 'noopener',
-          html: ICONS.external + '<span>Get an OpenAI API key</span>'
+          html: ICONS.external + '<span>' + t.getKey + '</span>'
         })
       ));
 
-      // initial sync
       setTimeout(updateKeyStatus, 0);
       return wrap;
     }
 
-    function renderSummaryTab() {
+    function renderSummaryTab(t) {
       const wrap = el('div', { class: 'recap-set-groups' });
 
-      // Summary language
       const sumSelect = el('select', { class: 'recap-set-select',
         onchange: (e) => {
           state.summaryLanguage = e.target.value;
           if (storage) storage.set({ summaryLanguage: state.summaryLanguage });
         }
       });
-      [
-        { v: 'fr', l: 'Français' },
-        { v: 'en', l: 'English' },
-        { v: 'es', l: 'Español' },
-        { v: 'de', l: 'Deutsch' },
-      ].forEach(o => {
-        const opt = document.createElement('option');
-        opt.value = o.v; opt.textContent = o.l;
-        if (state.summaryLanguage === o.v) opt.selected = true;
-        sumSelect.appendChild(opt);
-      });
+      [{ v: 'fr', l: 'Français' }, { v: 'en', l: 'English' }, { v: 'es', l: 'Español' }, { v: 'de', l: 'Deutsch' }]
+        .forEach(o => {
+          const opt = document.createElement('option');
+          opt.value = o.v; opt.textContent = o.l;
+          if (state.summaryLanguage === o.v) opt.selected = true;
+          sumSelect.appendChild(opt);
+        });
 
       wrap.appendChild(el('section', { class: 'recap-set-group' },
         el('header', { class: 'recap-set-group-head' },
-          el('h3', { class: 'recap-set-group-title' }, 'Summary language'),
-          el('p', { class: 'recap-set-group-hint' }, 'Language used for the generated summary.')
+          el('h3', { class: 'recap-set-group-title' }, t.summaryLangTitle),
+          el('p', { class: 'recap-set-group-hint' }, t.summaryLangHint)
         ),
         el('div', { class: 'recap-set-group-body' }, sumSelect)
       ));
 
-      // UI language
       const uiSelect = el('select', { class: 'recap-set-select',
         onchange: (e) => {
           state.uiLanguage = e.target.value;
           if (storage) storage.set({ uiLanguage: state.uiLanguage });
+          render(); // re-render immediately with new language
         }
       });
-      [
-        { v: 'en', l: 'English' },
-        { v: 'fr', l: 'Français' },
-        { v: 'es', l: 'Español' },
-        { v: 'de', l: 'Deutsch' },
-      ].forEach(o => {
-        const opt = document.createElement('option');
-        opt.value = o.v; opt.textContent = o.l;
-        if (state.uiLanguage === o.v) opt.selected = true;
-        uiSelect.appendChild(opt);
-      });
+      [{ v: 'en', l: 'English' }, { v: 'fr', l: 'Français' }, { v: 'es', l: 'Español' }, { v: 'de', l: 'Deutsch' }]
+        .forEach(o => {
+          const opt = document.createElement('option');
+          opt.value = o.v; opt.textContent = o.l;
+          if (state.uiLanguage === o.v) opt.selected = true;
+          uiSelect.appendChild(opt);
+        });
 
       wrap.appendChild(el('section', { class: 'recap-set-group' },
         el('header', { class: 'recap-set-group-head' },
-          el('h3', { class: 'recap-set-group-title' }, 'Interface language')
+          el('h3', { class: 'recap-set-group-title' }, t.uiLangTitle)
         ),
         el('div', { class: 'recap-set-group-body' }, uiSelect)
       ));
 
-      // Filter sponsors toggle
       wrap.appendChild(el('section', { class: 'recap-set-group' },
         el('header', { class: 'recap-set-group-head' },
-          el('h3', { class: 'recap-set-group-title' }, 'Playback')
+          el('h3', { class: 'recap-set-group-title' }, t.playbackTitle)
         ),
         el('div', { class: 'recap-set-group-body' },
           renderToggle(
-            'Auto-skip sponsors',
-            'Automatically jump past sponsored segments while watching.',
+            t.skipSponsors,
+            t.skipSponsorsDesc,
             state.filterSponsors,
-            (v) => {
-              state.filterSponsors = v;
-              if (storage) storage.set({ filterSponsors: v });
-            }
+            (v) => { state.filterSponsors = v; if (storage) storage.set({ filterSponsors: v }); }
           )
         )
       ));
@@ -380,23 +437,23 @@
       return wrap;
     }
 
-    function renderPrivacyTab() {
+    function renderPrivacyTab(t) {
       const wrap = el('div', { class: 'recap-set-groups' });
 
       wrap.appendChild(el('section', { class: 'recap-set-group' },
         el('header', { class: 'recap-set-group-head' },
-          el('h3', { class: 'recap-set-group-title' }, 'Data'),
-          el('p', { class: 'recap-set-group-hint' }, 'Recap stores nothing on its own servers. Settings live in your Chrome account; transcripts and summaries stay on this device.')
+          el('h3', { class: 'recap-set-group-title' }, t.dataTitle),
+          el('p', { class: 'recap-set-group-hint' }, t.dataHint)
         ),
         el('div', { class: 'recap-set-group-body' },
           el('div', { class: 'recap-set-data-row' },
             el('div', null,
-              el('p', { class: 'recap-set-data-l' }, 'API key'),
-              el('p', { class: 'recap-set-data-s' }, state.openaiApiKey ? 'Configured' : 'Not set')
+              el('p', { class: 'recap-set-data-l' }, t.apiKeyLabel),
+              el('p', { class: 'recap-set-data-s' }, state.openaiApiKey ? t.configured : t.notSet)
             ),
             el('button', {
               class: 'recap-set-btn ghost danger',
-              html: ICONS.cross + '<span>Clear</span>',
+              html: ICONS.cross + '<span>' + t.clear + '</span>',
               onclick: () => {
                 state.openaiApiKey = '';
                 if (storage) storage.remove('openaiApiKey');
@@ -406,12 +463,12 @@
           ),
           el('div', { class: 'recap-set-data-row' },
             el('div', null,
-              el('p', { class: 'recap-set-data-l danger' }, 'Reset all settings'),
-              el('p', { class: 'recap-set-data-s' }, 'Wipe API key, language and playback preferences.')
+              el('p', { class: 'recap-set-data-l danger' }, t.resetLabel),
+              el('p', { class: 'recap-set-data-s' }, t.resetDesc)
             ),
             el('button', {
               class: 'recap-set-btn ghost danger',
-              html: ICONS.refresh + '<span>Reset</span>',
+              html: ICONS.refresh + '<span>' + t.reset + '</span>',
               onclick: () => {
                 if (storage) storage.clear();
                 state = { openaiApiKey: '', summaryLanguage: 'fr', uiLanguage: 'en', filterSponsors: true };
@@ -426,7 +483,7 @@
       return wrap;
     }
 
-    function renderAboutTab() {
+    function renderAboutTab(t) {
       const wrap = el('div', { class: 'recap-set-groups' });
       wrap.appendChild(el('section', { class: 'recap-set-group' },
         el('div', { class: 'recap-set-about-head' },
@@ -436,10 +493,7 @@
             el('p', { class: 'recap-set-about-ver' }, 'YouTube Transcript Downloader · v1.1.0')
           )
         ),
-        el('p', { class: 'recap-set-about-note' },
-          'Recap analyzes YouTube transcripts and generates inline summaries with per-claim fact-checking. ' +
-          'It runs entirely in your browser using your own OpenAI API key.'
-        )
+        el('p', { class: 'recap-set-about-note' }, t.aboutNote)
       ));
       return wrap;
     }
