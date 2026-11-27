@@ -1,4 +1,4 @@
-# YouTube Transcript Downloader & AI Summarizer
+# Gistify — YouTube Transcript Downloader & AI Summarizer
 
 A Chrome extension to download YouTube video transcriptions and generate AI-powered summaries in multiple languages.
 
@@ -10,8 +10,9 @@ A Chrome extension to download YouTube video transcriptions and generate AI-powe
 - Automatic filename generation based on video title
 - Saves your timestamp preference
 
-### AI Summary (OpenAI Integration)
-- Generate concise, adaptive summaries using GPT-4o-mini
+### AI Summary (Claude Integration)
+- Generate concise, adaptive summaries using Claude Haiku 5.5
+- Per-claim fact-checking with live web search using Claude Sonnet 5.5
 - Summaries adapt to video type (tutorials, comparisons, interviews, conferences, etc.)
 - Multi-language support: French, English, German, Spanish
 - Summary displayed in a modal with copy functionality
@@ -31,9 +32,9 @@ A Chrome extension to download YouTube video transcriptions and generate AI-powe
 
 ## Setup
 
-### OpenAI API Key (Required for AI Summary)
+### Claude API Key (Required for AI Summary)
 
-1. Get your API key from [OpenAI](https://platform.openai.com/api-keys)
+1. Get your API key (starts with `sk-ant-`) from the [Claude Console](https://platform.claude.com/settings/keys)
 2. Click the extension icon in your browser toolbar
 3. Enter your API key in the settings section
 4. Click "Save API Key"
@@ -92,7 +93,7 @@ Summaries are adaptive based on video content and include:
 
 - Google Chrome (or Chromium-based browser)
 - YouTube videos must have captions/transcripts available
-- OpenAI API key (for AI summary feature)
+- Claude (Anthropic) API key (for AI summary feature)
 
 ## Permissions
 
@@ -110,14 +111,14 @@ If the extension doesn't work:
 4. Check the browser console for errors
 
 If AI summary fails:
-1. Verify your OpenAI API key is correct
-2. Check your OpenAI account has available credits
+1. Verify your Claude API key is correct (it must start with `sk-ant-`)
+2. Check your Claude Console account has available credits
 3. Ensure you have internet connectivity
 
 ## Privacy
 
-- Your OpenAI API key is stored locally in Chrome storage
-- Transcripts are sent directly to OpenAI's API for summarization
+- Your Claude API key is stored locally in Chrome storage
+- Transcripts are sent directly to Anthropic's Claude API for summarization
 - No data is collected or stored by this extension
 
 ## License

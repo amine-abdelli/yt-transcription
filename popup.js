@@ -1,58 +1,58 @@
 const TRANSLATIONS = {
   en: {
-    title: 'Recap Settings',
-    apiKeyLabel: 'OpenAI API Key',
+    title: 'Gistify Settings',
+    apiKeyLabel: 'Claude API Key',
     apiKeyConfigured: 'API key configured',
-    apiKeyPlaceholder: 'sk-…',
+    apiKeyPlaceholder: 'sk-ant-…',
     modifyBtn: 'Modify',
     saveBtn: 'Save API Key',
     uiLanguageLabel: 'Interface language',
     summaryLanguageLabel: 'Summary language',
     filterSponsorsLabel: 'Auto-skip sponsors',
     errorEmpty: 'Enter an API key.',
-    errorFormat: 'Invalid key format (should start with sk-).',
+    errorFormat: 'Invalid key format (should start with sk-ant-).',
     saved: 'Saved!',
   },
   fr: {
-    title: 'Paramètres Recap',
-    apiKeyLabel: 'Clé API OpenAI',
+    title: 'Paramètres Gistify',
+    apiKeyLabel: 'Clé API Claude',
     apiKeyConfigured: 'Clé API configurée',
-    apiKeyPlaceholder: 'sk-…',
+    apiKeyPlaceholder: 'sk-ant-…',
     modifyBtn: 'Modifier',
     saveBtn: 'Enregistrer la clé',
     uiLanguageLabel: 'Langue de l\'interface',
     summaryLanguageLabel: 'Langue des résumés',
     filterSponsorsLabel: 'Ignorer les sponsors',
     errorEmpty: 'Entrez une clé API.',
-    errorFormat: 'Format invalide (doit commencer par sk-).',
+    errorFormat: 'Format invalide (doit commencer par sk-ant-).',
     saved: 'Enregistré !',
   },
   es: {
-    title: 'Ajustes de Recap',
-    apiKeyLabel: 'Clave API de OpenAI',
+    title: 'Ajustes de Gistify',
+    apiKeyLabel: 'Clave API de Claude',
     apiKeyConfigured: 'Clave API configurada',
-    apiKeyPlaceholder: 'sk-…',
+    apiKeyPlaceholder: 'sk-ant-…',
     modifyBtn: 'Modificar',
     saveBtn: 'Guardar clave',
     uiLanguageLabel: 'Idioma de la interfaz',
     summaryLanguageLabel: 'Idioma de los resúmenes',
     filterSponsorsLabel: 'Omitir patrocinadores',
     errorEmpty: 'Introduce una clave API.',
-    errorFormat: 'Formato inválido (debe empezar por sk-).',
+    errorFormat: 'Formato inválido (debe empezar por sk-ant-).',
     saved: '¡Guardado!',
   },
   de: {
-    title: 'Recap-Einstellungen',
-    apiKeyLabel: 'OpenAI API-Schlüssel',
+    title: 'Gistify-Einstellungen',
+    apiKeyLabel: 'Claude API-Schlüssel',
     apiKeyConfigured: 'API-Schlüssel konfiguriert',
-    apiKeyPlaceholder: 'sk-…',
+    apiKeyPlaceholder: 'sk-ant-…',
     modifyBtn: 'Ändern',
     saveBtn: 'Schlüssel speichern',
     uiLanguageLabel: 'Oberflächensprache',
     summaryLanguageLabel: 'Zusammenfassungssprache',
     filterSponsorsLabel: 'Sponsoren überspringen',
     errorEmpty: 'Bitte API-Schlüssel eingeben.',
-    errorFormat: 'Ungültiges Format (muss mit sk- beginnen).',
+    errorFormat: 'Ungültiges Format (muss mit sk-ant- beginnen).',
     saved: 'Gespeichert!',
   },
 };
@@ -85,12 +85,12 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // Load saved settings
-  chrome.storage.sync.get(['openaiApiKey', 'summaryLanguage', 'filterSponsors', 'uiLanguage'], result => {
+  chrome.storage.sync.get(['anthropicApiKey', 'summaryLanguage', 'filterSponsors', 'uiLanguage'], result => {
     const uiLang = result.uiLanguage || 'en';
     uiLanguageSelect.value = uiLang;
     applyTranslations(uiLang);
 
-    if (result.openaiApiKey) showConfigured();
+    if (result.anthropicApiKey) showConfigured();
     else showInput();
 
     if (result.summaryLanguage) languageSelect.value = result.summaryLanguage;
@@ -124,8 +124,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const key = apiKeyInput.value.trim();
     const t = TRANSLATIONS[currentLang] || TRANSLATIONS.en;
     if (!key) { setStatus(t.errorEmpty, true); return; }
-    if (!key.startsWith('sk-')) { setStatus(t.errorFormat, true); return; }
-    await chrome.storage.sync.set({ openaiApiKey: key });
+    if (!key.startsWith('sk-ant-')) { setStatus(t.errorFormat, true); return; }
+    await chrome.storage.sync.set({ anthropicApiKey: key });
     setStatus(t.saved, false);
     showConfigured();
     setTimeout(() => setStatus(''), 2000);

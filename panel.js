@@ -1,8 +1,8 @@
 /* ============================================================================
- * Recap Panel — inline summary + per-claim fact-check UI
- * Vanilla DOM, scoped under .recap-root (see panel.css)
+ * Gistify Panel — inline summary + per-claim fact-check UI
+ * Vanilla DOM, scoped under .gistify-root (see panel.css)
  *
- * Public API (window.RecapPanel):
+ * Public API (window.GistifyPanel):
  *   .mount()                              -> ensure host node exists between title and description
  *   .showIdle()                           -> idle state with length picker + CTA
  *   .showLoading(msg?)                    -> shimmer skeletons + status line
@@ -12,13 +12,13 @@
  *   .close()
  *
  * Wiring is done in content.js — this file only renders + emits events.
- * Events on window: 'recap:summarize' { length }, 'recap:regenerate', 'recap:translate',
- *                   'recap:save', 'recap:copy', 'recap:fact-check' { claimId | 'all' },
- *                   'recap:seek' { seconds }
+ * Events on window: 'gistify:summarize' { length }, 'gistify:regenerate', 'gistify:translate',
+ *                   'gistify:save', 'gistify:copy', 'gistify:fact-check' { claimId | 'all' },
+ *                   'gistify:seek' { seconds }
  * ========================================================================= */
 
 (function () {
-  if (window.RecapPanel) return;
+  if (window.GistifyPanel) return;
 
   const ICONS = {
     sparkle: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2l1.5 5L18 8.5 13.5 10 12 15l-1.5-5L6 8.5 10.5 7zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9zM5 15l.7 1.6L7.3 17.3 5.7 18l-.7 1.6L4.3 18l-1.6-.7L4.3 16.6z"/></svg>',
@@ -88,7 +88,7 @@
   function seekVideo(seconds) {
     const v = document.querySelector('video');
     if (v) { v.currentTime = seconds; v.play && v.play().catch(()=>{}); }
-    fire('recap:seek', { seconds });
+    fire('gistify:seek', { seconds });
   }
 
   // ---------- root + state ---------------------------------------------------
@@ -97,16 +97,16 @@
   function ensureRoot() {
     if (root && document.body.contains(root)) return root;
     // Mount inside ytd-watch-metadata, before #bottom-row (description) and after #above-the-fold (title + channel)
-    let mount = document.getElementById('recap-mount');
+    let mount = document.getElementById('gistify-mount');
     if (!mount) {
       mount = document.createElement('div');
-      mount.id = 'recap-mount';
+      mount.id = 'gistify-mount';
       const bottomRow = document.querySelector('ytd-watch-metadata #bottom-row');
       if (!bottomRow || !bottomRow.parentNode) return null;
       bottomRow.parentNode.insertBefore(mount, bottomRow);
     }
-    root = el('div', { class: 'recap-root', 'data-theme': currentTheme });
-    panel = el('div', { class: 'recap-panel' });
+    root = el('div', { class: 'gistify-root', 'data-theme': currentTheme });
+    panel = el('div', { class: 'gistify-panel' });
     root.appendChild(panel);
     mount.innerHTML = '';
     mount.appendChild(root);
@@ -114,15 +114,15 @@
   }
 
   function setHead(category) {
-    return el('div', { class: 'recap-head' },
-      el('div', { class: 'recap-brand' },
-        el('div', { class: 'recap-logo', html: ICONS.sparkle }),
-        el('span', { class: 'recap-name' }, 'Recap'),
-        category ? el('span', { class: 'recap-tag' }, category) : null
+    return el('div', { class: 'gistify-head' },
+      el('div', { class: 'gistify-brand' },
+        el('div', { class: 'gistify-logo', html: ICONS.sparkle }),
+        el('span', { class: 'gistify-name' }, 'Gistify'),
+        category ? el('span', { class: 'gistify-tag' }, category) : null
       ),
-      el('div', { class: 'recap-head-actions' },
-        el('button', { class: 'recap-icon-btn', title: 'Settings', html: ICONS.settings, onclick: () => openSettings() }),
-        el('button', { class: 'recap-icon-btn', title: 'Close', html: ICONS.close, onclick: () => api.close() })
+      el('div', { class: 'gistify-head-actions' },
+        el('button', { class: 'gistify-icon-btn', title: 'Settings', html: ICONS.settings, onclick: () => openSettings() }),
+        el('button', { class: 'gistify-icon-btn', title: 'Close', html: ICONS.close, onclick: () => api.close() })
       )
     );
   }
@@ -130,72 +130,72 @@
   // ---------- Settings i18n -------------------------------------------------
   const SET_T = {
     en: {
-      title: 'Recap settings', close: 'Close', done: 'Done',
+      title: 'Gistify settings', close: 'Close', done: 'Done',
       tabApi: 'API key', tabSummary: 'Summaries', tabPrivacy: 'Privacy & data', tabAbout: 'About',
       footSync: 'Settings sync to your Chrome account.',
-      apiKeyTitle: 'OpenAI API key',
-      apiKeyHint: "Generate a key at platform.openai.com. It's stored locally in your browser and never sent to anyone but OpenAI.",
-      keySaved: 'Key saved', keyUnsaved: 'Unsaved changes', keyInvalid: 'Invalid format (must start with sk-)',
-      saveKey: 'Save key', removeKey: 'Remove', getKey: 'Get an OpenAI API key',
+      apiKeyTitle: 'Claude API key',
+      apiKeyHint: "Generate a key at platform.claude.com. It's stored locally in your browser and never sent to anyone but Anthropic.",
+      keySaved: 'Key saved', keyUnsaved: 'Unsaved changes', keyInvalid: 'Invalid format (must start with sk-ant-)',
+      saveKey: 'Save key', removeKey: 'Remove', getKey: 'Get a Claude API key',
       summaryLangTitle: 'Summary language', summaryLangHint: 'Language used for the generated summary.',
       uiLangTitle: 'Interface language',
       playbackTitle: 'Playback',
       skipSponsors: 'Auto-skip sponsors', skipSponsorsDesc: 'Automatically jump past sponsored segments while watching.',
-      dataTitle: 'Data', dataHint: 'Recap stores nothing on its own servers. Settings live in your Chrome account; transcripts and summaries stay on this device.',
+      dataTitle: 'Data', dataHint: 'Gistify stores nothing on its own servers. Settings live in your Chrome account; transcripts and summaries stay on this device.',
       apiKeyLabel: 'API key', configured: 'Configured', notSet: 'Not set', clear: 'Clear',
       resetLabel: 'Reset all settings', resetDesc: 'Wipe API key, language and playback preferences.', reset: 'Reset',
-      aboutNote: 'Recap analyzes YouTube transcripts and generates inline summaries with per-claim fact-checking. It runs entirely in your browser using your own OpenAI API key.',
+      aboutNote: 'Gistify analyzes YouTube transcripts and generates inline summaries with per-claim fact-checking. It runs entirely in your browser using your own Claude API key.',
     },
     fr: {
-      title: 'Paramètres Recap', close: 'Fermer', done: 'Terminer',
+      title: 'Paramètres Gistify', close: 'Fermer', done: 'Terminer',
       tabApi: 'Clé API', tabSummary: 'Résumés', tabPrivacy: 'Confidentialité', tabAbout: 'À propos',
       footSync: 'Les paramètres sont synchronisés avec votre compte Chrome.',
-      apiKeyTitle: 'Clé API OpenAI',
-      apiKeyHint: "Générez une clé sur platform.openai.com. Elle est stockée localement dans votre navigateur et n'est jamais envoyée à personne d'autre qu'OpenAI.",
-      keySaved: 'Clé enregistrée', keyUnsaved: 'Modifications non sauvegardées', keyInvalid: 'Format invalide (doit commencer par sk-)',
-      saveKey: 'Enregistrer', removeKey: 'Supprimer', getKey: 'Obtenir une clé API OpenAI',
+      apiKeyTitle: 'Clé API Claude',
+      apiKeyHint: "Générez une clé sur platform.claude.com. Elle est stockée localement dans votre navigateur et n'est jamais envoyée à personne d'autre qu'Anthropic.",
+      keySaved: 'Clé enregistrée', keyUnsaved: 'Modifications non sauvegardées', keyInvalid: 'Format invalide (doit commencer par sk-ant-)',
+      saveKey: 'Enregistrer', removeKey: 'Supprimer', getKey: 'Obtenir une clé API Claude',
       summaryLangTitle: 'Langue des résumés', summaryLangHint: 'Langue utilisée pour les résumés générés.',
       uiLangTitle: "Langue de l'interface",
       playbackTitle: 'Lecture',
       skipSponsors: 'Ignorer les sponsors', skipSponsorsDesc: 'Passer automatiquement les segments sponsorisés.',
-      dataTitle: 'Données', dataHint: "Recap ne stocke rien sur ses propres serveurs. Les paramètres sont dans votre compte Chrome ; les transcriptions et résumés restent sur cet appareil.",
+      dataTitle: 'Données', dataHint: "Gistify ne stocke rien sur ses propres serveurs. Les paramètres sont dans votre compte Chrome ; les transcriptions et résumés restent sur cet appareil.",
       apiKeyLabel: 'Clé API', configured: 'Configurée', notSet: 'Non définie', clear: 'Effacer',
       resetLabel: 'Réinitialiser', resetDesc: 'Supprimer la clé API, la langue et les préférences de lecture.', reset: 'Réinitialiser',
-      aboutNote: "Recap analyse les transcriptions YouTube et génère des résumés avec vérification des faits. Il fonctionne entièrement dans votre navigateur avec votre propre clé API OpenAI.",
+      aboutNote: "Gistify analyse les transcriptions YouTube et génère des résumés avec vérification des faits. Il fonctionne entièrement dans votre navigateur avec votre propre clé API Claude.",
     },
     es: {
-      title: 'Ajustes de Recap', close: 'Cerrar', done: 'Listo',
+      title: 'Ajustes de Gistify', close: 'Cerrar', done: 'Listo',
       tabApi: 'Clave API', tabSummary: 'Resúmenes', tabPrivacy: 'Privacidad', tabAbout: 'Acerca de',
       footSync: 'Los ajustes se sincronizan con tu cuenta de Chrome.',
-      apiKeyTitle: 'Clave API de OpenAI',
-      apiKeyHint: 'Genera una clave en platform.openai.com. Se almacena localmente en tu navegador y nunca se envía a nadie más que a OpenAI.',
-      keySaved: 'Clave guardada', keyUnsaved: 'Cambios sin guardar', keyInvalid: 'Formato inválido (debe empezar por sk-)',
-      saveKey: 'Guardar clave', removeKey: 'Eliminar', getKey: 'Obtener una clave API de OpenAI',
+      apiKeyTitle: 'Clave API de Claude',
+      apiKeyHint: 'Genera una clave en platform.claude.com. Se almacena localmente en tu navegador y nunca se envía a nadie más que a Anthropic.',
+      keySaved: 'Clave guardada', keyUnsaved: 'Cambios sin guardar', keyInvalid: 'Formato inválido (debe empezar por sk-ant-)',
+      saveKey: 'Guardar clave', removeKey: 'Eliminar', getKey: 'Obtener una clave API de Claude',
       summaryLangTitle: 'Idioma de los resúmenes', summaryLangHint: 'Idioma utilizado para los resúmenes generados.',
       uiLangTitle: 'Idioma de la interfaz',
       playbackTitle: 'Reproducción',
       skipSponsors: 'Omitir patrocinadores', skipSponsorsDesc: 'Saltar automáticamente los segmentos patrocinados.',
-      dataTitle: 'Datos', dataHint: 'Recap no almacena nada en sus propios servidores. Los ajustes están en tu cuenta de Chrome; las transcripciones y resúmenes permanecen en este dispositivo.',
+      dataTitle: 'Datos', dataHint: 'Gistify no almacena nada en sus propios servidores. Los ajustes están en tu cuenta de Chrome; las transcripciones y resúmenes permanecen en este dispositivo.',
       apiKeyLabel: 'Clave API', configured: 'Configurada', notSet: 'No definida', clear: 'Borrar',
       resetLabel: 'Restablecer ajustes', resetDesc: 'Eliminar la clave API, el idioma y las preferencias de reproducción.', reset: 'Restablecer',
-      aboutNote: 'Recap analiza transcripciones de YouTube y genera resúmenes con verificación de hechos. Funciona completamente en tu navegador con tu propia clave API de OpenAI.',
+      aboutNote: 'Gistify analiza transcripciones de YouTube y genera resúmenes con verificación de hechos. Funciona completamente en tu navegador con tu propia clave API de Claude.',
     },
     de: {
-      title: 'Recap-Einstellungen', close: 'Schließen', done: 'Fertig',
+      title: 'Gistify-Einstellungen', close: 'Schließen', done: 'Fertig',
       tabApi: 'API-Schlüssel', tabSummary: 'Zusammenfassungen', tabPrivacy: 'Datenschutz', tabAbout: 'Über',
       footSync: 'Einstellungen werden mit Ihrem Chrome-Konto synchronisiert.',
-      apiKeyTitle: 'OpenAI API-Schlüssel',
-      apiKeyHint: 'Erstellen Sie einen Schlüssel auf platform.openai.com. Er wird lokal in Ihrem Browser gespeichert und nie an jemand anderen als OpenAI gesendet.',
-      keySaved: 'Schlüssel gespeichert', keyUnsaved: 'Nicht gespeicherte Änderungen', keyInvalid: 'Ungültiges Format (muss mit sk- beginnen)',
-      saveKey: 'Schlüssel speichern', removeKey: 'Entfernen', getKey: 'Einen OpenAI API-Schlüssel erhalten',
+      apiKeyTitle: 'Claude API-Schlüssel',
+      apiKeyHint: 'Erstellen Sie einen Schlüssel auf platform.claude.com. Er wird lokal in Ihrem Browser gespeichert und nie an jemand anderen als Anthropic gesendet.',
+      keySaved: 'Schlüssel gespeichert', keyUnsaved: 'Nicht gespeicherte Änderungen', keyInvalid: 'Ungültiges Format (muss mit sk-ant- beginnen)',
+      saveKey: 'Schlüssel speichern', removeKey: 'Entfernen', getKey: 'Einen Claude API-Schlüssel erhalten',
       summaryLangTitle: 'Zusammenfassungssprache', summaryLangHint: 'Sprache für die generierten Zusammenfassungen.',
       uiLangTitle: 'Oberflächensprache',
       playbackTitle: 'Wiedergabe',
       skipSponsors: 'Sponsoren überspringen', skipSponsorsDesc: 'Gesponserte Segmente automatisch überspringen.',
-      dataTitle: 'Daten', dataHint: 'Recap speichert nichts auf eigenen Servern. Einstellungen liegen in Ihrem Chrome-Konto; Transkripte und Zusammenfassungen bleiben auf diesem Gerät.',
+      dataTitle: 'Daten', dataHint: 'Gistify speichert nichts auf eigenen Servern. Einstellungen liegen in Ihrem Chrome-Konto; Transkripte und Zusammenfassungen bleiben auf diesem Gerät.',
       apiKeyLabel: 'API-Schlüssel', configured: 'Konfiguriert', notSet: 'Nicht gesetzt', clear: 'Löschen',
       resetLabel: 'Einstellungen zurücksetzen', resetDesc: 'API-Schlüssel, Sprache und Wiedergabepräferenzen löschen.', reset: 'Zurücksetzen',
-      aboutNote: 'Recap analysiert YouTube-Transkripte und generiert inline Zusammenfassungen mit Faktenprüfung. Es läuft vollständig in Ihrem Browser mit Ihrem eigenen OpenAI API-Schlüssel.',
+      aboutNote: 'Gistify analysiert YouTube-Transkripte und generiert inline Zusammenfassungen mit Faktenprüfung. Es läuft vollständig in Ihrem Browser mit Ihrem eigenen Claude API-Schlüssel.',
     },
   };
 
@@ -208,7 +208,7 @@
 
     // Defaults; will be overwritten by storage on load
     let state = {
-      openaiApiKey: '',
+      anthropicApiKey: '',
       summaryLanguage: 'fr',
       uiLanguage: 'en',
       filterSponsors: true,
@@ -216,8 +216,8 @@
     let keyTouched = false;
     let activeTab = 'api';
 
-    settingsOverlay = el('div', { class: 'recap-set-overlay', 'data-theme': currentTheme, onclick: closeSettings });
-    const modal = el('div', { class: 'recap-set-modal', onclick: (e) => e.stopPropagation() });
+    settingsOverlay = el('div', { class: 'gistify-set-overlay', 'data-theme': currentTheme, onclick: closeSettings });
+    const modal = el('div', { class: 'gistify-set-modal', onclick: (e) => e.stopPropagation() });
     settingsOverlay.appendChild(modal);
     document.body.appendChild(settingsOverlay);
 
@@ -226,22 +226,22 @@
       modal.innerHTML = '';
 
       // Header
-      modal.appendChild(el('header', { class: 'recap-set-head' },
-        el('div', { class: 'recap-set-title-wrap' },
-          el('span', { class: 'recap-set-title-icon', html: ICONS.settings }),
-          el('h2', { class: 'recap-set-title' }, t.title)
+      modal.appendChild(el('header', { class: 'gistify-set-head' },
+        el('div', { class: 'gistify-set-title-wrap' },
+          el('span', { class: 'gistify-set-title-icon', html: ICONS.settings }),
+          el('h2', { class: 'gistify-set-title' }, t.title)
         ),
         el('button', {
-          class: 'recap-set-close', title: t.close, html: ICONS.close,
+          class: 'gistify-set-close', title: t.close, html: ICONS.close,
           onclick: closeSettings
         })
       ));
 
       // Body (sidebar + panel)
-      const body = el('div', { class: 'recap-set-body' });
+      const body = el('div', { class: 'gistify-set-body' });
 
       // Sidebar tabs
-      const nav = el('nav', { class: 'recap-set-nav' });
+      const nav = el('nav', { class: 'gistify-set-nav' });
       [
         { v: 'api',     l: t.tabApi,     icon: ICONS.sparkle },
         { v: 'summary', l: t.tabSummary, icon: ICONS.extension },
@@ -249,7 +249,7 @@
         { v: 'about',   l: t.tabAbout,   icon: ICONS.question },
       ].forEach(tab => {
         nav.appendChild(el('button', {
-          class: 'recap-set-nav-item' + (activeTab === tab.v ? ' on' : ''),
+          class: 'gistify-set-nav-item' + (activeTab === tab.v ? ' on' : ''),
           html: tab.icon + '<span>' + tab.l + '</span>',
           onclick: () => { activeTab = tab.v; render(); }
         }));
@@ -257,7 +257,7 @@
       body.appendChild(nav);
 
       // Panel
-      const panelEl = el('div', { class: 'recap-set-panel' });
+      const panelEl = el('div', { class: 'gistify-set-panel' });
       if (activeTab === 'api') panelEl.appendChild(renderApiTab(t));
       if (activeTab === 'summary') panelEl.appendChild(renderSummaryTab(t));
       if (activeTab === 'privacy') panelEl.appendChild(renderPrivacyTab(t));
@@ -267,103 +267,103 @@
       modal.appendChild(body);
 
       // Footer
-      modal.appendChild(el('footer', { class: 'recap-set-foot' },
-        el('span', { class: 'recap-set-foot-l', html: ICONS.info + '<span>' + t.footSync + '</span>' }),
-        el('div', { class: 'recap-set-foot-actions' },
-          el('button', { class: 'recap-set-btn ghost', onclick: closeSettings }, t.done)
+      modal.appendChild(el('footer', { class: 'gistify-set-foot' },
+        el('span', { class: 'gistify-set-foot-l', html: ICONS.info + '<span>' + t.footSync + '</span>' }),
+        el('div', { class: 'gistify-set-foot-actions' },
+          el('button', { class: 'gistify-set-btn ghost', onclick: closeSettings }, t.done)
         )
       ));
     }
 
     function renderApiTab(t) {
-      const wrap = el('div', { class: 'recap-set-groups' });
+      const wrap = el('div', { class: 'gistify-set-groups' });
 
-      const keyStatus = state.openaiApiKey
+      const keyStatus = state.anthropicApiKey
         ? (keyTouched ? 'unsaved' : 'saved')
         : (keyTouched ? 'unsaved' : 'empty');
 
       const keyInput = el('input', {
         type: 'password',
-        placeholder: 'sk-…',
-        value: state.openaiApiKey || '',
+        placeholder: 'sk-ant-…',
+        value: state.anthropicApiKey || '',
         spellcheck: false,
         autocomplete: 'off',
-        oninput: (e) => { state.openaiApiKey = e.target.value.trim(); keyTouched = true; updateKeyStatus(); }
+        oninput: (e) => { state.anthropicApiKey = e.target.value.trim(); keyTouched = true; updateKeyStatus(); }
       });
 
       const eyeBtn = el('button', {
-        class: 'recap-set-key-eye', title: 'Show key', html: ICONS.eye,
+        class: 'gistify-set-key-eye', title: 'Show key', html: ICONS.eye,
         onclick: (e) => {
           e.preventDefault();
           keyInput.type = keyInput.type === 'password' ? 'text' : 'password';
         }
       });
 
-      const statusEl = el('span', { class: 'recap-set-key-status status-' + keyStatus });
+      const statusEl = el('span', { class: 'gistify-set-key-status status-' + keyStatus });
 
       function updateKeyStatus() {
-        const s = state.openaiApiKey
+        const s = state.anthropicApiKey
           ? (keyTouched ? 'unsaved' : 'saved')
           : (keyTouched ? 'unsaved' : 'empty');
-        statusEl.className = 'recap-set-key-status status-' + s;
+        statusEl.className = 'gistify-set-key-status status-' + s;
         statusEl.innerHTML =
           s === 'saved'   ? ICONS.check + '<span>' + t.keySaved + '</span>' :
           s === 'unsaved' ? ICONS.info  + '<span>' + t.keyUnsaved + '</span>' :
           s === 'invalid' ? ICONS.warn  + '<span>' + t.keyInvalid + '</span>' :
           '';
-        saveBtn.disabled = !state.openaiApiKey || !keyTouched;
-        removeBtn.style.display = state.openaiApiKey || keyInput.value ? '' : 'none';
+        saveBtn.disabled = !state.anthropicApiKey || !keyTouched;
+        removeBtn.style.display = state.anthropicApiKey || keyInput.value ? '' : 'none';
       }
 
       const saveBtn = el('button', {
-        class: 'recap-set-btn primary',
+        class: 'gistify-set-btn primary',
         html: ICONS.save + '<span>' + t.saveKey + '</span>',
         onclick: () => {
-          if (!state.openaiApiKey) { return; }
-          if (!state.openaiApiKey.startsWith('sk-')) {
-            statusEl.className = 'recap-set-key-status status-invalid';
+          if (!state.anthropicApiKey) { return; }
+          if (!state.anthropicApiKey.startsWith('sk-ant-')) {
+            statusEl.className = 'gistify-set-key-status status-invalid';
             statusEl.innerHTML = ICONS.warn + '<span>' + t.keyInvalid + '</span>';
             return;
           }
-          if (storage) storage.set({ openaiApiKey: state.openaiApiKey });
+          if (storage) storage.set({ anthropicApiKey: state.anthropicApiKey });
           keyTouched = false;
           updateKeyStatus();
         }
       });
 
       const removeBtn = el('button', {
-        class: 'recap-set-btn danger ghost',
+        class: 'gistify-set-btn danger ghost',
         html: ICONS.cross + '<span>' + t.removeKey + '</span>',
         onclick: () => {
-          state.openaiApiKey = '';
+          state.anthropicApiKey = '';
           keyInput.value = '';
           keyTouched = true;
-          if (storage) storage.remove('openaiApiKey');
+          if (storage) storage.remove('anthropicApiKey');
           updateKeyStatus();
         }
       });
 
-      wrap.appendChild(el('section', { class: 'recap-set-group' },
-        el('header', { class: 'recap-set-group-head' },
-          el('h3', { class: 'recap-set-group-title' }, t.apiKeyTitle),
-          el('p', { class: 'recap-set-group-hint' }, t.apiKeyHint)
+      wrap.appendChild(el('section', { class: 'gistify-set-group' },
+        el('header', { class: 'gistify-set-group-head' },
+          el('h3', { class: 'gistify-set-group-title' }, t.apiKeyTitle),
+          el('p', { class: 'gistify-set-group-hint' }, t.apiKeyHint)
         ),
-        el('div', { class: 'recap-set-group-body' },
-          el('div', { class: 'recap-set-key' },
-            el('span', { class: 'recap-set-key-prefix', html: ICONS.sparkle }),
+        el('div', { class: 'gistify-set-group-body' },
+          el('div', { class: 'gistify-set-key' },
+            el('span', { class: 'gistify-set-key-prefix', html: ICONS.sparkle }),
             keyInput,
             eyeBtn
           ),
-          el('div', { class: 'recap-set-key-actions' },
+          el('div', { class: 'gistify-set-key-actions' },
             saveBtn, removeBtn, statusEl
           )
         )
       ));
 
-      wrap.appendChild(el('section', { class: 'recap-set-group' },
+      wrap.appendChild(el('section', { class: 'gistify-set-group' },
         el('a', {
-          class: 'recap-set-link',
-          href: 'https://platform.openai.com/api-keys',
+          class: 'gistify-set-link',
+          href: 'https://platform.claude.com/settings/keys',
           target: '_blank', rel: 'noopener',
           html: ICONS.external + '<span>' + t.getKey + '</span>'
         })
@@ -374,9 +374,9 @@
     }
 
     function renderSummaryTab(t) {
-      const wrap = el('div', { class: 'recap-set-groups' });
+      const wrap = el('div', { class: 'gistify-set-groups' });
 
-      const sumSelect = el('select', { class: 'recap-set-select',
+      const sumSelect = el('select', { class: 'gistify-set-select',
         onchange: (e) => {
           state.summaryLanguage = e.target.value;
           if (storage) storage.set({ summaryLanguage: state.summaryLanguage });
@@ -390,15 +390,15 @@
           sumSelect.appendChild(opt);
         });
 
-      wrap.appendChild(el('section', { class: 'recap-set-group' },
-        el('header', { class: 'recap-set-group-head' },
-          el('h3', { class: 'recap-set-group-title' }, t.summaryLangTitle),
-          el('p', { class: 'recap-set-group-hint' }, t.summaryLangHint)
+      wrap.appendChild(el('section', { class: 'gistify-set-group' },
+        el('header', { class: 'gistify-set-group-head' },
+          el('h3', { class: 'gistify-set-group-title' }, t.summaryLangTitle),
+          el('p', { class: 'gistify-set-group-hint' }, t.summaryLangHint)
         ),
-        el('div', { class: 'recap-set-group-body' }, sumSelect)
+        el('div', { class: 'gistify-set-group-body' }, sumSelect)
       ));
 
-      const uiSelect = el('select', { class: 'recap-set-select',
+      const uiSelect = el('select', { class: 'gistify-set-select',
         onchange: (e) => {
           state.uiLanguage = e.target.value;
           if (storage) storage.set({ uiLanguage: state.uiLanguage });
@@ -413,18 +413,18 @@
           uiSelect.appendChild(opt);
         });
 
-      wrap.appendChild(el('section', { class: 'recap-set-group' },
-        el('header', { class: 'recap-set-group-head' },
-          el('h3', { class: 'recap-set-group-title' }, t.uiLangTitle)
+      wrap.appendChild(el('section', { class: 'gistify-set-group' },
+        el('header', { class: 'gistify-set-group-head' },
+          el('h3', { class: 'gistify-set-group-title' }, t.uiLangTitle)
         ),
-        el('div', { class: 'recap-set-group-body' }, uiSelect)
+        el('div', { class: 'gistify-set-group-body' }, uiSelect)
       ));
 
-      wrap.appendChild(el('section', { class: 'recap-set-group' },
-        el('header', { class: 'recap-set-group-head' },
-          el('h3', { class: 'recap-set-group-title' }, t.playbackTitle)
+      wrap.appendChild(el('section', { class: 'gistify-set-group' },
+        el('header', { class: 'gistify-set-group-head' },
+          el('h3', { class: 'gistify-set-group-title' }, t.playbackTitle)
         ),
-        el('div', { class: 'recap-set-group-body' },
+        el('div', { class: 'gistify-set-group-body' },
           renderToggle(
             t.skipSponsors,
             t.skipSponsorsDesc,
@@ -438,40 +438,40 @@
     }
 
     function renderPrivacyTab(t) {
-      const wrap = el('div', { class: 'recap-set-groups' });
+      const wrap = el('div', { class: 'gistify-set-groups' });
 
-      wrap.appendChild(el('section', { class: 'recap-set-group' },
-        el('header', { class: 'recap-set-group-head' },
-          el('h3', { class: 'recap-set-group-title' }, t.dataTitle),
-          el('p', { class: 'recap-set-group-hint' }, t.dataHint)
+      wrap.appendChild(el('section', { class: 'gistify-set-group' },
+        el('header', { class: 'gistify-set-group-head' },
+          el('h3', { class: 'gistify-set-group-title' }, t.dataTitle),
+          el('p', { class: 'gistify-set-group-hint' }, t.dataHint)
         ),
-        el('div', { class: 'recap-set-group-body' },
-          el('div', { class: 'recap-set-data-row' },
+        el('div', { class: 'gistify-set-group-body' },
+          el('div', { class: 'gistify-set-data-row' },
             el('div', null,
-              el('p', { class: 'recap-set-data-l' }, t.apiKeyLabel),
-              el('p', { class: 'recap-set-data-s' }, state.openaiApiKey ? t.configured : t.notSet)
+              el('p', { class: 'gistify-set-data-l' }, t.apiKeyLabel),
+              el('p', { class: 'gistify-set-data-s' }, state.anthropicApiKey ? t.configured : t.notSet)
             ),
             el('button', {
-              class: 'recap-set-btn ghost danger',
+              class: 'gistify-set-btn ghost danger',
               html: ICONS.cross + '<span>' + t.clear + '</span>',
               onclick: () => {
-                state.openaiApiKey = '';
-                if (storage) storage.remove('openaiApiKey');
+                state.anthropicApiKey = '';
+                if (storage) storage.remove('anthropicApiKey');
                 render();
               }
             })
           ),
-          el('div', { class: 'recap-set-data-row' },
+          el('div', { class: 'gistify-set-data-row' },
             el('div', null,
-              el('p', { class: 'recap-set-data-l danger' }, t.resetLabel),
-              el('p', { class: 'recap-set-data-s' }, t.resetDesc)
+              el('p', { class: 'gistify-set-data-l danger' }, t.resetLabel),
+              el('p', { class: 'gistify-set-data-s' }, t.resetDesc)
             ),
             el('button', {
-              class: 'recap-set-btn ghost danger',
+              class: 'gistify-set-btn ghost danger',
               html: ICONS.refresh + '<span>' + t.reset + '</span>',
               onclick: () => {
                 if (storage) storage.clear();
-                state = { openaiApiKey: '', summaryLanguage: 'fr', uiLanguage: 'en', filterSponsors: true };
+                state = { anthropicApiKey: '', summaryLanguage: 'fr', uiLanguage: 'en', filterSponsors: true };
                 keyTouched = false;
                 render();
               }
@@ -484,23 +484,23 @@
     }
 
     function renderAboutTab(t) {
-      const wrap = el('div', { class: 'recap-set-groups' });
-      wrap.appendChild(el('section', { class: 'recap-set-group' },
-        el('div', { class: 'recap-set-about-head' },
-          el('span', { class: 'recap-logo recap-set-about-logo', html: ICONS.sparkle }),
+      const wrap = el('div', { class: 'gistify-set-groups' });
+      wrap.appendChild(el('section', { class: 'gistify-set-group' },
+        el('div', { class: 'gistify-set-about-head' },
+          el('span', { class: 'gistify-logo gistify-set-about-logo', html: ICONS.sparkle }),
           el('div', null,
-            el('p', { class: 'recap-set-about-name' }, 'Recap'),
-            el('p', { class: 'recap-set-about-ver' }, 'YouTube Transcript Downloader · v1.1.0')
+            el('p', { class: 'gistify-set-about-name' }, 'Gistify'),
+            el('p', { class: 'gistify-set-about-ver' }, 'YouTube Transcript Downloader · v1.1.0')
           )
         ),
-        el('p', { class: 'recap-set-about-note' }, t.aboutNote)
+        el('p', { class: 'gistify-set-about-note' }, t.aboutNote)
       ));
       return wrap;
     }
 
     function renderToggle(label, desc, value, onChange) {
       const sw = el('span', {
-        class: 'recap-set-switch' + (value ? ' on' : ''),
+        class: 'gistify-set-switch' + (value ? ' on' : ''),
         role: 'switch',
         'aria-checked': value ? 'true' : 'false',
         onclick: () => {
@@ -509,12 +509,12 @@
           sw.setAttribute('aria-checked', value ? 'true' : 'false');
           onChange(value);
         }
-      }, el('span', { class: 'recap-set-switch-knob' }));
+      }, el('span', { class: 'gistify-set-switch-knob' }));
 
-      return el('label', { class: 'recap-set-toggle' },
-        el('span', { class: 'recap-set-toggle-text' },
-          el('span', { class: 'recap-set-toggle-l' }, label),
-          desc ? el('span', { class: 'recap-set-toggle-d' }, desc) : null
+      return el('label', { class: 'gistify-set-toggle' },
+        el('span', { class: 'gistify-set-toggle-text' },
+          el('span', { class: 'gistify-set-toggle-l' }, label),
+          desc ? el('span', { class: 'gistify-set-toggle-d' }, desc) : null
         ),
         sw
       );
@@ -527,8 +527,8 @@
 
     // Load from chrome.storage
     if (storage) {
-      storage.get(['openaiApiKey', 'summaryLanguage', 'uiLanguage', 'filterSponsors'], (result) => {
-        if (result.openaiApiKey != null) state.openaiApiKey = result.openaiApiKey;
+      storage.get(['anthropicApiKey', 'summaryLanguage', 'uiLanguage', 'filterSponsors'], (result) => {
+        if (result.anthropicApiKey != null) state.anthropicApiKey = result.anthropicApiKey;
         if (result.summaryLanguage) state.summaryLanguage = result.summaryLanguage;
         if (result.uiLanguage) state.uiLanguage = result.uiLanguage;
         if (typeof result.filterSponsors === 'boolean') state.filterSponsors = result.filterSponsors;
@@ -554,26 +554,26 @@
     panel.appendChild(setHead());
 
     const lengthBtn = (id, label) => el('button', {
-      class: 'recap-len' + (currentLength === id ? ' on' : ''),
+      class: 'gistify-len' + (currentLength === id ? ' on' : ''),
       onclick: (e) => {
         currentLength = id;
-        panel.querySelectorAll('.recap-len').forEach(b => b.classList.remove('on'));
+        panel.querySelectorAll('.gistify-len').forEach(b => b.classList.remove('on'));
         e.currentTarget.classList.add('on');
       }
     }, label);
 
-    panel.appendChild(el('div', { class: 'recap-idle' },
-      el('div', { class: 'recap-idle-text' },
-        el('h3', { class: 'recap-idle-title' }, 'Generate a video summary'),
-        el('p', { class: 'recap-idle-sub' }, 'Recap analyzes the transcript and pulls out key points, quotes and verifiable claims.')
+    panel.appendChild(el('div', { class: 'gistify-idle' },
+      el('div', { class: 'gistify-idle-text' },
+        el('h3', { class: 'gistify-idle-title' }, 'Generate a video summary'),
+        el('p', { class: 'gistify-idle-sub' }, 'Gistify analyzes the transcript and pulls out key points, quotes and verifiable claims.')
       ),
-      el('div', { class: 'recap-cta-row' },
+      el('div', { class: 'gistify-cta-row' },
         el('button', {
-          class: 'recap-cta',
+          class: 'gistify-cta',
           html: ICONS.sparkle + '<span>Summarize video</span>',
-          onclick: () => fire('recap:summarize', { length: currentLength })
+          onclick: () => fire('gistify:summarize', { length: currentLength })
         }),
-        el('div', { class: 'recap-len-pick' },
+        el('div', { class: 'gistify-len-pick' },
           lengthBtn('tldr', 'TL;DR'),
           lengthBtn('normal', 'Normal'),
           lengthBtn('detailed', 'Detailed')
@@ -587,17 +587,17 @@
     panel.setAttribute('data-state', 'loading');
     panel.innerHTML = '';
     panel.appendChild(setHead());
-    panel.appendChild(el('div', { class: 'recap-loading' },
-      el('div', { class: 'recap-load-stripe' }, el('span', { class: 'recap-stripe-fill' })),
-      el('div', { class: 'recap-load-rows' },
-        el('span', { class: 'recap-skel', style: 'width: 92%' }),
-        el('span', { class: 'recap-skel', style: 'width: 78%' }),
-        el('span', { class: 'recap-skel', style: 'width: 88%' }),
-        el('span', { class: 'recap-skel', style: 'width: 60%' })
+    panel.appendChild(el('div', { class: 'gistify-loading' },
+      el('div', { class: 'gistify-load-stripe' }, el('span', { class: 'gistify-stripe-fill' })),
+      el('div', { class: 'gistify-load-rows' },
+        el('span', { class: 'gistify-skel', style: 'width: 92%' }),
+        el('span', { class: 'gistify-skel', style: 'width: 78%' }),
+        el('span', { class: 'gistify-skel', style: 'width: 88%' }),
+        el('span', { class: 'gistify-skel', style: 'width: 60%' })
       ),
-      el('div', { class: 'recap-load-foot' },
-        el('span', { class: 'recap-spinner' }),
-        el('span', { class: 'recap-load-status' }, statusMsg || 'Reading transcript…')
+      el('div', { class: 'gistify-load-foot' },
+        el('span', { class: 'gistify-spinner' }),
+        el('span', { class: 'gistify-load-status' }, statusMsg || 'Reading transcript…')
       )
     ));
   }
@@ -608,20 +608,20 @@
       panel.setAttribute('data-state', 'streaming');
       panel.innerHTML = '';
       panel.appendChild(setHead());
-      const body = el('div', { class: 'recap-loading' },
-        el('div', { class: 'recap-load-stripe' }, el('span', { class: 'recap-stripe-fill' })),
-        el('p', { class: 'recap-stream' },
-          el('span', { class: 'recap-stream-text' }, text || ''),
-          el('span', { class: 'recap-caret' })
+      const body = el('div', { class: 'gistify-loading' },
+        el('div', { class: 'gistify-load-stripe' }, el('span', { class: 'gistify-stripe-fill' })),
+        el('p', { class: 'gistify-stream' },
+          el('span', { class: 'gistify-stream-text' }, text || ''),
+          el('span', { class: 'gistify-caret' })
         ),
-        el('div', { class: 'recap-load-foot' },
-          el('span', { class: 'recap-spinner' }),
-          el('span', { class: 'recap-load-status' }, 'Generating summary…')
+        el('div', { class: 'gistify-load-foot' },
+          el('span', { class: 'gistify-spinner' }),
+          el('span', { class: 'gistify-load-status' }, 'Generating summary…')
         )
       );
       panel.appendChild(body);
     } else {
-      const t = panel.querySelector('.recap-stream-text');
+      const t = panel.querySelector('.gistify-stream-text');
       if (t) t.textContent = text || '';
     }
   }
@@ -636,19 +636,19 @@
     panel.appendChild(setHead(category));
 
     // Summary section
-    panel.appendChild(el('section', { class: 'recap-section' },
-      el('div', { class: 'recap-sec-head' },
-        el('h4', { class: 'recap-sec-title' }, lengthLabel || 'Summary'),
-        el('div', { class: 'recap-sec-actions' },
-          el('button', { class: 'recap-mini', html: ICONS.copy + '<span>Copy</span>', onclick: () => {
+    panel.appendChild(el('section', { class: 'gistify-section' },
+      el('div', { class: 'gistify-sec-head' },
+        el('h4', { class: 'gistify-sec-title' }, lengthLabel || 'Summary'),
+        el('div', { class: 'gistify-sec-actions' },
+          el('button', { class: 'gistify-mini', html: ICONS.copy + '<span>Copy</span>', onclick: () => {
             navigator.clipboard.writeText(summary || '').then(() => flash(this));
-            fire('recap:copy');
+            fire('gistify:copy');
           }}),
-          el('button', { class: 'recap-mini', html: ICONS.save + '<span>Save</span>', onclick: () => fire('recap:save') }),
-          el('button', { class: 'recap-mini', html: ICONS.translate + '<span>Translate</span>', onclick: () => fire('recap:translate') })
+          el('button', { class: 'gistify-mini', html: ICONS.save + '<span>Save</span>', onclick: () => fire('gistify:save') }),
+          el('button', { class: 'gistify-mini', html: ICONS.translate + '<span>Translate</span>', onclick: () => fire('gistify:translate') })
         )
       ),
-      el('p', { class: 'recap-paragraph' }, summary || '')
+      el('p', { class: 'gistify-paragraph' }, summary || '')
     ));
 
     // Claims (only if news/info-style content)
@@ -658,31 +658,31 @@
       const falseCount = claims.filter(c => c.verdict === 'false').length;
       const pendingCount = claims.filter(c => !c.verdict || c.verdict === 'idle' || c.verdict === 'pending').length;
 
-      const claimsSection = el('section', { class: 'recap-section', id: 'recap-claims-section' },
-        el('div', { class: 'recap-sec-head' },
-          el('h4', { class: 'recap-sec-title' }, 'Verifiable claims',
-            el('span', { class: 'recap-claim-count' }, String(claims.length))
+      const claimsSection = el('section', { class: 'gistify-section', id: 'gistify-claims-section' },
+        el('div', { class: 'gistify-sec-head' },
+          el('h4', { class: 'gistify-sec-title' }, 'Verifiable claims',
+            el('span', { class: 'gistify-claim-count' }, String(claims.length))
           ),
           el('button', {
-            class: 'recap-fcheck' + (pendingCount === 0 ? ' done' : ''),
-            id: 'recap-fcheck-all',
+            class: 'gistify-fcheck' + (pendingCount === 0 ? ' done' : ''),
+            id: 'gistify-fcheck-all',
             html: (pendingCount === 0 ? ICONS.check : ICONS.sparkle) + '<span>' + (pendingCount === 0 ? 'Re-check all' : 'Fact-check all') + '</span>',
-            onclick: () => fire('recap:fact-check', { claimId: 'all' })
+            onclick: () => fire('gistify:fact-check', { claimId: 'all' })
           })
         )
       );
 
       // tally pills (only if some have been checked)
       if (verifiedCount + disputedCount + falseCount > 0) {
-        const tally = el('div', { class: 'recap-tally' });
-        if (verifiedCount) tally.appendChild(el('span', { class: 'recap-tally-pill', html: ICONS.check + ` ${verifiedCount} verified` }));
-        if (disputedCount) tally.appendChild(el('span', { class: 'recap-tally-pill warn', html: ICONS.warn + ` ${disputedCount} disputed` }));
-        if (falseCount) tally.appendChild(el('span', { class: 'recap-tally-pill bad', html: ICONS.cross + ` ${falseCount} inaccurate` }));
-        if (pendingCount) tally.appendChild(el('span', { class: 'recap-tally-pill neutral' }, `${pendingCount} unchecked`));
+        const tally = el('div', { class: 'gistify-tally' });
+        if (verifiedCount) tally.appendChild(el('span', { class: 'gistify-tally-pill', html: ICONS.check + ` ${verifiedCount} verified` }));
+        if (disputedCount) tally.appendChild(el('span', { class: 'gistify-tally-pill warn', html: ICONS.warn + ` ${disputedCount} disputed` }));
+        if (falseCount) tally.appendChild(el('span', { class: 'gistify-tally-pill bad', html: ICONS.cross + ` ${falseCount} inaccurate` }));
+        if (pendingCount) tally.appendChild(el('span', { class: 'gistify-tally-pill neutral' }, `${pendingCount} unchecked`));
         claimsSection.appendChild(tally);
       }
 
-      const list = el('div', { class: 'recap-claims' });
+      const list = el('div', { class: 'gistify-claims' });
       claims.forEach(c => list.appendChild(renderClaim(c)));
       claimsSection.appendChild(list);
       panel.appendChild(claimsSection);
@@ -690,25 +690,25 @@
 
     // Quotes
     if (quotes && quotes.length) {
-      const quotesEl = el('div', { class: 'recap-quotes' });
+      const quotesEl = el('div', { class: 'gistify-quotes' });
       quotes.forEach(q => {
-        quotesEl.appendChild(el('figure', { class: 'recap-quote' },
+        quotesEl.appendChild(el('figure', { class: 'gistify-quote' },
           el('span', { html: ICONS.quote }),
           el('blockquote', null, '"' + (q.text || '') + '"'),
           el('figcaption', null,
-            q.speaker ? el('span', { class: 'recap-q-speaker' }, q.speaker) : null,
-            q.role ? el('span', { class: 'recap-q-role' }, '— ' + q.role) : null,
+            q.speaker ? el('span', { class: 'gistify-q-speaker' }, q.speaker) : null,
+            q.role ? el('span', { class: 'gistify-q-role' }, '— ' + q.role) : null,
             q.ts != null ? el('button', {
-              class: 'recap-q-ts', html: ICONS.play + '<span>' + fmtTs(tsToSec(q.ts)) + '</span>',
+              class: 'gistify-q-ts', html: ICONS.play + '<span>' + fmtTs(tsToSec(q.ts)) + '</span>',
               onclick: () => seekVideo(tsToSec(q.ts))
             }) : null
           )
         ));
       });
-      panel.appendChild(el('section', { class: 'recap-section' },
-        el('div', { class: 'recap-sec-head' },
-          el('h4', { class: 'recap-sec-title' }, 'Key quotes',
-            el('span', { class: 'recap-claim-count' }, String(quotes.length))
+      panel.appendChild(el('section', { class: 'gistify-section' },
+        el('div', { class: 'gistify-sec-head' },
+          el('h4', { class: 'gistify-sec-title' }, 'Key quotes',
+            el('span', { class: 'gistify-claim-count' }, String(quotes.length))
           )
         ),
         quotesEl
@@ -716,10 +716,10 @@
     }
 
     // Footer
-    panel.appendChild(el('div', { class: 'recap-foot' },
-      el('span', { class: 'recap-foot-l' }, 'gpt-4o-mini · ' + (lengthLabel || 'Normal')),
+    panel.appendChild(el('div', { class: 'gistify-foot' },
+      el('span', { class: 'gistify-foot-l' }, (typeof CLAUDE_MODEL_LABEL !== 'undefined' ? CLAUDE_MODEL_LABEL : 'Claude') + ' · ' + (lengthLabel || 'Normal')),
       el('div', null,
-        el('button', { class: 'recap-foot-btn', html: ICONS.regen + '<span>Regenerate</span>', onclick: () => fire('recap:regenerate') })
+        el('button', { class: 'gistify-foot-btn', html: ICONS.regen + '<span>Regenerate</span>', onclick: () => fire('gistify:regenerate') })
       )
     ));
   }
@@ -730,30 +730,30 @@
     const hasDetail = (c.note && c.note.length) || (c.sources && c.sources.length);
     const expanded = c._expanded || false;
 
-    const claimEl = el('article', { class: 'recap-claim', 'data-verdict': verdict, 'data-claim-id': c.id });
-    const row = el('div', { class: 'recap-claim-row' });
+    const claimEl = el('article', { class: 'gistify-claim', 'data-verdict': verdict, 'data-claim-id': c.id });
+    const row = el('div', { class: 'gistify-claim-row' });
 
     if (c.ts != null) {
       row.appendChild(el('button', {
-        class: 'recap-claim-ts',
+        class: 'gistify-claim-ts',
         html: fmtTs(tsToSec(c.ts)),
         title: 'Jump to ' + fmtTs(tsToSec(c.ts)),
         onclick: () => seekVideo(tsToSec(c.ts))
       }));
     }
 
-    const body = el('div', { class: 'recap-claim-body' });
-    body.appendChild(el('p', { class: 'recap-claim-text' }, c.text || ''));
+    const body = el('div', { class: 'gistify-claim-body' });
+    body.appendChild(el('p', { class: 'gistify-claim-text' }, c.text || ''));
 
-    const meta = el('div', { class: 'recap-claim-meta' });
+    const meta = el('div', { class: 'gistify-claim-meta' });
     meta.appendChild(el('button', {
-      class: 'recap-vrd-pill',
+      class: 'gistify-vrd-pill',
       'data-verdict': verdict,
       html: v.icon + '<span>' + v.label + '</span>',
       disabled: verdict === 'pending',
       onclick: () => {
         if (verdict === 'idle' || verdict === 'unverified') {
-          fire('recap:fact-check', { claimId: c.id });
+          fire('gistify:fact-check', { claimId: c.id });
         } else if (hasDetail) {
           c._expanded = !c._expanded;
           rerenderClaim(c);
@@ -763,8 +763,8 @@
 
     if (hasDetail && verdict !== 'idle' && verdict !== 'pending') {
       meta.appendChild(el('button', {
-        class: 'recap-claim-toggle',
-        html: '<span>' + (expanded ? 'Hide sources' : `${(c.sources||[]).length} source${(c.sources||[]).length===1?'':'s'}`) + '</span><span class="recap-claim-toggle-chev' + (expanded ? ' up' : '') + '">' + ICONS.chevron + '</span>',
+        class: 'gistify-claim-toggle',
+        html: '<span>' + (expanded ? 'Hide sources' : `${(c.sources||[]).length} source${(c.sources||[]).length===1?'':'s'}`) + '</span><span class="gistify-claim-toggle-chev' + (expanded ? ' up' : '') + '">' + ICONS.chevron + '</span>',
         onclick: () => { c._expanded = !c._expanded; rerenderClaim(c); }
       }));
     }
@@ -773,24 +773,24 @@
     claimEl.appendChild(row);
 
     if (expanded && hasDetail) {
-      const detail = el('div', { class: 'recap-claim-detail' });
-      if (c.note) detail.appendChild(el('p', { class: 'recap-claim-note' }, c.note));
+      const detail = el('div', { class: 'gistify-claim-detail' });
+      if (c.note) detail.appendChild(el('p', { class: 'gistify-claim-note' }, c.note));
       if (c.sources && c.sources.length) {
-        const ul = el('ul', { class: 'recap-claim-sources' });
+        const ul = el('ul', { class: 'gistify-claim-sources' });
         c.sources.forEach(s => {
           const href = s.url || (s.domain ? 'https://' + s.domain : null);
           ul.appendChild(el('li', {
             onclick: () => href && window.open(href, '_blank', 'noopener')
           },
-            el('span', { class: 'recap-src-dot' }),
-            el('span', { class: 'recap-src-name' }, s.name || s.domain || 'Source'),
-            s.domain ? el('span', { class: 'recap-src-domain' }, s.domain) : null,
-            s.date ? el('span', { class: 'recap-src-date' }, s.date) : null
+            el('span', { class: 'gistify-src-dot' }),
+            el('span', { class: 'gistify-src-name' }, s.name || s.domain || 'Source'),
+            s.domain ? el('span', { class: 'gistify-src-domain' }, s.domain) : null,
+            s.date ? el('span', { class: 'gistify-src-date' }, s.date) : null
           ));
         });
         detail.appendChild(ul);
       } else {
-        detail.appendChild(el('p', { class: 'recap-claim-no-src' }, 'No sources returned.'));
+        detail.appendChild(el('p', { class: 'gistify-claim-no-src' }, 'No sources returned.'));
       }
       claimEl.appendChild(detail);
     }
@@ -798,7 +798,7 @@
   }
 
   function rerenderClaim(c) {
-    const old = panel.querySelector(`.recap-claim[data-claim-id="${c.id}"]`);
+    const old = panel.querySelector(`.gistify-claim[data-claim-id="${c.id}"]`);
     if (!old) return;
     const fresh = renderClaim(c);
     old.replaceWith(fresh);
@@ -809,10 +809,10 @@
     panel.setAttribute('data-state', 'error');
     panel.innerHTML = '';
     panel.appendChild(setHead());
-    panel.appendChild(el('div', { class: 'recap-error' }, msg || 'Something went wrong.'));
-    panel.appendChild(el('div', { class: 'recap-foot' },
-      el('span', { class: 'recap-foot-l' }, 'Error'),
-      el('button', { class: 'recap-foot-btn', html: ICONS.regen + '<span>Try again</span>', onclick: () => fire('recap:regenerate') })
+    panel.appendChild(el('div', { class: 'gistify-error' }, msg || 'Something went wrong.'));
+    panel.appendChild(el('div', { class: 'gistify-foot' },
+      el('span', { class: 'gistify-foot-l' }, 'Error'),
+      el('button', { class: 'gistify-foot-btn', html: ICONS.regen + '<span>Try again</span>', onclick: () => fire('gistify:regenerate') })
     ));
   }
 
@@ -834,16 +834,16 @@
     setLength(l) { currentLength = l; },
     updateClaim(id, patch) {
       // find in current claims and rerender
-      const node = panel && panel.querySelector(`.recap-claim[data-claim-id="${id}"]`);
+      const node = panel && panel.querySelector(`.gistify-claim[data-claim-id="${id}"]`);
       if (!node) return;
       // we don't keep state here; caller must re-call showResult with merged data.
     },
     close() {
-      const m = document.getElementById('recap-mount');
+      const m = document.getElementById('gistify-mount');
       if (m) m.remove();
       root = panel = null;
     }
   };
 
-  window.RecapPanel = api;
+  window.GistifyPanel = api;
 })();

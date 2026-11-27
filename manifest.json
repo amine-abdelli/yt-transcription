@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Transcript Downloader",
+  "name": "Gistify",
   "version": "1.1.0",
-  "description": "Download YouTube transcripts and generate Recap-style inline summaries with per-claim fact-checking",
+  "description": "Download YouTube transcripts and generate inline summaries with per-claim fact-checking",
   "permissions": [
     "activeTab",
     "scripting",
@@ -11,7 +11,7 @@
   ],
   "host_permissions": [
     "https://www.youtube.com/*",
-    "https://api.openai.com/*"
+    "https://api.anthropic.com/*"
   ],
   "action": {
     "default_popup": "popup.html"
@@ -20,11 +20,11 @@
     {
       "matches": ["https://www.youtube.com/watch*"],
       "js": [
-        "openai-summary.js",
-        "recap-api.js",
+        "claude-summary.js",
+        "gistify-api.js",
         "panel.js",
         "content.js",
-        "recap-orchestrator.js"
+        "gistify-orchestrator.js"
       ],
       "css": ["panel.css"],
       "run_at": "document_idle"

@@ -1,5 +1,5 @@
 // Core content script — transcript extraction + sponsor auto-skip
-// The UI is handled by panel.js + recap-orchestrator.js
+// The UI is handled by panel.js + gistify-orchestrator.js
 
 async function getTranscript(includeTimestamps) {
   try {
@@ -195,7 +195,7 @@ async function autoDetectAndSkipSponsors(indicator) {
     }, 500);
 
   } catch (error) {
-    console.error('[Recap] Auto-detect error:', error);
+    console.error('[Gistify] Auto-detect error:', error);
     indicator.innerHTML = `<svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:currentColor;margin-right:4px;"><path d="M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"/></svg><span>Detection failed</span>`;
     indicator.style.background = 'rgba(255,165,0,0.15)';
     indicator.style.color = '#ffa500';

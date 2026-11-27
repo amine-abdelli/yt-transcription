@@ -1,4 +1,100 @@
-// OpenAI API integration for video transcript summarization
+// Claude (Anthropic) API integration for video transcript summarization
+
+/* ============================================================================
+ * Claude API client
+ * - Calls the Messages API directly from the browser with the user's own key,
+ *   which requires the `anthropic-dangerous-direct-browser-access` header (CORS).
+ * - Model choice:
+ *     fast      → Claude Haiku 5.5: summaries, classification, claim extraction,
+ *                 sponsor detection, translation (fastest, very cheap)
+ *     factCheck → Claude Sonnet 5.5: fact-checking with web search, where weighing
+ *                 sources matters more than raw speed
+ * ========================================================================= */
+const CLAUDE_API_URL = 'https://api.anthropic.com/v1/messages';
+const CLAUDE_API_VERSION = '2023-06-01';
+const CLAUDE_MODELS = {
+    fast: 'claude-haiku-5-5',
+    factCheck: 'claude-sonnet-5-5'
+};
+const CLAUDE_MODEL_LABEL = 'Claude Haiku 5.5';
+
+/**
+ * Call the Claude Messages API.
+ * @param {object} opts
+ * @param {string} opts.apiKey - Anthropic API key (sk-ant-…)
+ * @param {string} [opts.model] - Model ID (defaults to CLAUDE_MODELS.fast)
+ * @param {string} [opts.system] - System prompt
+ * @param {Array}  opts.messages - [{ role: 'user', content: '…' }]
+ * @param {number} [opts.maxTokens] - Hard cap on output (thinking included)
+ * @param {object} [opts.thinking] - e.g. { type: 'disabled' } (Haiku only)
+ * @param {string} [opts.effort] - 'low' | 'medium' | 'high'
+ * @param {object} [opts.outputFormat] - Structured output, e.g. { type: 'json_schema', schema }
+ * @param {Array}  [opts.tools] - Tools, e.g. the server-side web_search tool
+ * @returns {Promise<object>} API response; `content` holds every block, including
+ *   those from `pause_turn` continuations (long web-search turns)
+ */
+async function callClaude({ apiKey, model = CLAUDE_MODELS.fast, system, messages, maxTokens = 1024, thinking, effort, outputFormat, tools, maxContinuations = 2 }) {
+    if (!apiKey) throw new Error('Claude API key is required.');
+
+    const body = { model, max_tokens: maxTokens };
+    if (system) body.system = system;
+    if (thinking) body.thinking = thinking;
+    const outputConfig = {};
+    if (effort) outputConfig.effort = effort;
+    if (outputFormat) outputConfig.format = outputFormat;
+    if (Object.keys(outputConfig).length) body.output_config = outputConfig;
+    if (tools) body.tools = tools;
+
+    const allContent = [];
+    let data = null;
+
+    for (let turn = 0; turn <= maxContinuations; turn++) {
+        const conversation = allContent.length
+            ? [...messages, { role: 'assistant', content: allContent }]
+            : messages;
+        data = await claudeFetch(apiKey, { ...body, messages: conversation });
+        allContent.push(...(data.content || []));
+        // Server tools (web search) can pause a long turn: send it back so Claude continues
+        if (data.stop_reason !== 'pause_turn') break;
+    }
+
+    if (data.stop_reason === 'refusal') throw new Error('Claude declined to answer this request.');
+    return { ...data, content: allContent };
+}
+
+async function claudeFetch(apiKey, body, attempt = 0) {
+    const response = await fetch(CLAUDE_API_URL, {
+        method: 'POST',
+        headers: {
+            'content-type': 'application/json',
+            'x-api-key': apiKey,
+            'anthropic-version': CLAUDE_API_VERSION,
+            'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify(body)
+    });
+
+    if (!response.ok) {
+        // Retry once on rate limit / overload / transient server error
+        if (attempt === 0 && [429, 500, 529].includes(response.status)) {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            return claudeFetch(apiKey, body, 1);
+        }
+        const errorData = await response.json().catch(() => ({}));
+        console.error('[Claude] API Error:', errorData);
+        throw new Error(errorData.error?.message || `Claude API request failed (${response.status})`);
+    }
+    return response.json();
+}
+
+/**
+ * Concatenate the text blocks of a Claude response (thinking / tool blocks are ignored).
+ * @param {object} data - API response
+ * @param {Array} [blocks] - Subset of content blocks to read (defaults to all)
+ */
+function claudeText(data, blocks = data?.content) {
+    return (blocks || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+}
 
 /**
  * Convert a timestamp string (e.g., "1:45", "10:30", "1:05:30") to seconds
@@ -42,34 +138,30 @@ function timestampToSeconds(timestamp) {
 /**
  * Detect sponsor segments in a transcript with timestamps
  * @param {string} transcript - The video transcript with timestamps (format: [MM:SS] text)
- * @param {string} apiKey - OpenAI API key
+ * @param {string} apiKey - Anthropic API key
  * @returns {Promise<{success: boolean, segments?: Array<{start: number, end: number}>, error?: string}>}
  */
 async function detectSponsorSegments(transcript, apiKey) {
     try {
         if (!apiKey) {
-            throw new Error('OpenAI API key is required.');
+            throw new Error('Claude API key is required.');
         }
 
         if (!transcript || transcript.trim().length === 0) {
             throw new Error('Transcript is empty.');
         }
 
-        console.log('[OpenAI] Detecting sponsor segments...');
-        console.log('[OpenAI] Transcript length:', transcript.length);
-        console.log('[OpenAI] Transcript preview:', transcript.substring(0, 800));
+        console.log('[Claude] Detecting sponsor segments...');
+        console.log('[Claude] Transcript length:', transcript.length);
+        console.log('[Claude] Transcript preview:', transcript.substring(0, 800));
 
-        const response = await fetch('https://api.openai.com/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${apiKey}`
-            },
-            body: JSON.stringify({
-                model: 'gpt-4o',
-                messages: [{
-                    role: 'system',
-                    content: `You are a sponsor segment detector for YouTube videos. Your task is to find paid promotional segments in video transcripts.
+        const data = await callClaude({
+            apiKey,
+            model: CLAUDE_MODELS.fast,
+            // adaptive thinking (default) at low effort: helps pinpoint where the sponsor segment really ends
+            effort: 'low',
+            maxTokens: 2000,
+            system: `You are a sponsor segment detector for YouTube videos. Your task is to find paid promotional segments in video transcripts.
 
 The transcript has timestamps in format [MM:SS] or [H:MM:SS] at the start of lines.
 
@@ -98,35 +190,24 @@ IMPORTANT RULES:
 
 OUTPUT: Return ONLY a JSON array, no other text.
 Format: [{"start": "1:45", "end": "2:30"}]
-If no sponsors found: []`
-                },
-                {
-                    role: 'user',
-                    content: `Analyze this transcript and find sponsor segments. Return ONLY the JSON array.
+If no sponsors found: []`,
+            messages: [{
+                role: 'user',
+                content: `Analyze this transcript and find sponsor segments. Return ONLY the JSON array.
 
 TRANSCRIPT:
 ${transcript}
 
 JSON:`
-                }],
-                temperature: 0,
-                max_tokens: 500
-            })
+            }]
         });
 
-        if (!response.ok) {
-            const errorData = await response.json();
-            console.error('[OpenAI] API Error:', errorData);
-            throw new Error(errorData.error?.message || `API request failed with status ${response.status}`);
-        }
+        const content = claudeText(data);
 
-        const data = await response.json();
-        const content = data.choices[0]?.message?.content?.trim();
-
-        console.log('[OpenAI] Raw AI response:', content);
+        console.log('[Claude] Raw AI response:', content);
 
         if (!content) {
-            console.log('[OpenAI] Empty response from AI');
+            console.log('[Claude] Empty response from AI');
             return { success: true, segments: [] };
         }
 
@@ -140,7 +221,7 @@ JSON:`
         // Parse JSON response and convert timestamps to seconds
         try {
             const rawSegments = JSON.parse(jsonStr);
-            console.log('[OpenAI] Parsed segments:', rawSegments);
+            console.log('[Claude] Parsed segments:', rawSegments);
 
             if (Array.isArray(rawSegments)) {
                 // Convert timestamp strings to seconds
@@ -149,13 +230,13 @@ JSON:`
                     end: timestampToSeconds(seg.end)
                 })).filter(seg => seg.start !== null && seg.end !== null && seg.end > seg.start);
 
-                console.log('[OpenAI] Converted segments (seconds):', segments);
+                console.log('[Claude] Converted segments (seconds):', segments);
 
                 // Validate: sponsor segments should be reasonable (< 3 minutes typically)
                 const validSegments = segments.filter(seg => {
                     const duration = seg.end - seg.start;
                     if (duration > 180) { // More than 3 minutes is suspicious
-                        console.warn('[OpenAI] Skipping suspicious segment (too long):', seg, 'duration:', duration);
+                        console.warn('[Claude] Skipping suspicious segment (too long):', seg, 'duration:', duration);
                         return false;
                     }
                     return true;
@@ -165,42 +246,42 @@ JSON:`
             }
             return { success: true, segments: [] };
         } catch (parseError) {
-            console.warn('[OpenAI] Could not parse segments:', content);
-            console.warn('[OpenAI] Parse error:', parseError);
+            console.warn('[Claude] Could not parse segments:', content);
+            console.warn('[Claude] Parse error:', parseError);
             return { success: true, segments: [] };
         }
 
     } catch (error) {
-        console.error('[OpenAI] Error detecting sponsors:', error);
+        console.error('[Claude] Error detecting sponsors:', error);
         return { success: false, error: error.message };
     }
 }
 
 /**
- * Generate a summary of the transcript using OpenAI API
+ * Generate a summary of the transcript using the Claude API
  * @param {string} transcript - The video transcript text
- * @param {string} apiKey - OpenAI API key
+ * @param {string} apiKey - Anthropic API key
  * @param {string} summaryMode - Mode: 'detailed', 'bullets', or 'express'
  * @returns {Promise<{success: boolean, summary?: string, error?: string}>}
  */
 async function generateSummary(transcript, apiKey, summaryMode = 'detailed') {
     try {
         if (!apiKey) {
-            throw new Error('OpenAI API key is required. Please configure it in the extension popup.');
+            throw new Error('Claude API key is required. Please configure it in the extension settings.');
         }
 
         if (!transcript || transcript.trim().length === 0) {
             throw new Error('Transcript is empty. Cannot generate summary.');
         }
 
-        console.log(`[OpenAI Summary] Generating ${summaryMode} summary...`);
+        console.log(`[Claude Summary] Generating ${summaryMode} summary...`);
 
         // Get language preference
         const languagePreference = await getLanguagePreference();
 
         // Get sponsor filter preference
         const filterSponsors = await getSponsorFilterPreference();
-        console.log(`[OpenAI Summary] Sponsor filter: ${filterSponsors ? 'enabled' : 'disabled'}`);
+        console.log(`[Claude Summary] Sponsor filter: ${filterSponsors ? 'enabled' : 'disabled'}`);
 
         // Map summaryMode to output format
         const outputFormat = summaryMode === 'express' ? 'SHORT' :
@@ -208,41 +289,25 @@ async function generateSummary(transcript, apiKey, summaryMode = 'detailed') {
 
         const config = getSummaryConfig(languagePreference, filterSponsors);
 
-        const response = await fetch('https://api.openai.com/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${apiKey}`
-            },
-            body: JSON.stringify({
-                model: 'gpt-4o-mini',
-                messages: [{
-                        role: 'system',
-                        content: config.systemPrompt
-                    },
-                    {
-                        role: 'user',
-                        content: config.userPrompt.replace('${transcript}', transcript).replace(/\${outputFormat}/g, outputFormat)
-                    }
-                ],
-                temperature: 0.7,
-                max_tokens: summaryMode === 'express' ? 300 : (summaryMode === 'bullets' ? 800 : 2000)
-            })
+        const data = await callClaude({
+            apiKey,
+            model: CLAUDE_MODELS.fast,
+            thinking: { type: 'disabled' },
+            maxTokens: summaryMode === 'express' ? 400 : (summaryMode === 'bullets' ? 1000 : 2500),
+            system: config.systemPrompt,
+            messages: [{
+                role: 'user',
+                content: config.userPrompt.replace('${transcript}', transcript).replace(/\${outputFormat}/g, outputFormat)
+            }]
         });
 
-        if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.error?.message || `API request failed with status ${response.status}`);
-        }
-
-        const data = await response.json();
-        const summary = data.choices[0]?.message?.content;
+        const summary = claudeText(data);
 
         if (!summary) {
             throw new Error('No summary generated from the API response.');
         }
 
-        console.log('[OpenAI Summary] Summary generated successfully!');
+        console.log('[Claude Summary] Summary generated successfully!');
 
         return {
             success: true,
@@ -250,7 +315,7 @@ async function generateSummary(transcript, apiKey, summaryMode = 'detailed') {
         };
 
     } catch (error) {
-        console.error('[OpenAI Summary] Error:', error);
+        console.error('[Claude Summary] Error:', error);
         return {
             success: false,
             error: error.message
@@ -259,28 +324,28 @@ async function generateSummary(transcript, apiKey, summaryMode = 'detailed') {
 }
 
 /**
- * Get the stored OpenAI API key
+ * Get the stored Claude (Anthropic) API key
  * @returns {Promise<string|null>}
  */
 async function getApiKey() {
     return new Promise((resolve) => {
-        chrome.storage.sync.get(['openaiApiKey'], (result) => {
-            resolve(result.openaiApiKey || null);
+        chrome.storage.sync.get(['anthropicApiKey'], (result) => {
+            resolve(result.anthropicApiKey || null);
         });
     });
 }
 
 /**
- * Save the OpenAI API key
+ * Save the Claude (Anthropic) API key
  * @param {string} apiKey
  * @returns {Promise<void>}
  */
 async function saveApiKey(apiKey) {
     return new Promise((resolve) => {
         chrome.storage.sync.set({
-            openaiApiKey: apiKey
+            anthropicApiKey: apiKey
         }, () => {
-            console.log('[OpenAI Summary] API key saved');
+            console.log('[Claude Summary] API key saved');
             resolve();
         });
     });

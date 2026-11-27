@@ -1,13 +1,13 @@
 /* ============================================================================
- * Recap orchestrator — wires RecapPanel to the existing transcript/OpenAI APIs
+ * Gistify orchestrator — wires GistifyPanel to the existing transcript/Claude APIs
  *
- * Loads AFTER: openai-summary.js, recap-api.js, panel.js, content.js
+ * Loads AFTER: claude-summary.js, gistify-api.js, panel.js, content.js
  * Overrides the "summarize" flow to render in the inline panel instead of a modal.
  * Keeps transcript download, sponsor skip, settings, popup msg flow untouched.
  * ========================================================================= */
 
 (function () {
-  console.log('[Recap] orchestrator loaded');
+  console.log('[Gistify] orchestrator loaded');
 
   // shared state for current video
   let currentRun = null; // { language, length, transcript, summary, claims, quotes, category, factCheckable }
@@ -59,26 +59,26 @@
   async function runSummarize({ length }) {
     const apiKey = await getApiKey();
     if (!apiKey) {
-      window.RecapPanel.showError('Configure your OpenAI API key in extension settings to generate summaries.');
+      window.GistifyPanel.showError('Configure your Claude API key in extension settings to generate summaries.');
       return;
     }
 
     const language = await getLanguagePreference();
     currentRun = { language, length };
 
-    window.RecapPanel.showLoading('Reading transcript…');
+    window.GistifyPanel.showLoading('Reading transcript…');
 
     // 1. transcript with timestamps (for claim/quote anchoring)
     const tx = await getTranscript(true);
     if (!tx.success) {
-      window.RecapPanel.showError('Failed to read transcript: ' + tx.error);
+      window.GistifyPanel.showError('Failed to read transcript: ' + tx.error);
       return;
     }
     currentRun.transcript = tx.transcript;
     currentRun.title = tx.title;
 
     // 2. parallel: detect category + summary + claims/quotes
-    window.RecapPanel.showLoading('Analyzing video type…');
+    window.GistifyPanel.showLoading('Analyzing video type…');
     const [catRes, summaryRes, extractRes] = await Promise.all([
       detectVideoCategory(tx.transcript, apiKey),
       generateSummary(tx.transcript, apiKey, modeForLength(length)),
@@ -86,7 +86,7 @@
     ]);
 
     if (!summaryRes.success) {
-      window.RecapPanel.showError('Could not generate summary: ' + summaryRes.error);
+      window.GistifyPanel.showError('Could not generate summary: ' + summaryRes.error);
       return;
     }
 
@@ -112,10 +112,10 @@
       const steps = 30;
       const step = Math.ceil(total / steps);
       let i = 0;
-      window.RecapPanel.showStreaming('');
+      window.GistifyPanel.showStreaming('');
       const tick = () => {
         i = Math.min(total, i + step);
-        window.RecapPanel.showStreaming(text.slice(0, i));
+        window.GistifyPanel.showStreaming(text.slice(0, i));
         if (i >= total) return resolve();
         setTimeout(tick, targetMs / steps);
       };
@@ -125,7 +125,7 @@
 
   function renderCurrent() {
     if (!currentRun) return;
-    window.RecapPanel.showResult({
+    window.GistifyPanel.showResult({
       summary: currentRun.summary,
       claims: currentRun.claims,
       quotes: currentRun.quotes,
@@ -139,7 +139,7 @@
     if (!currentRun) return;
     const apiKey = await getApiKey();
     if (!apiKey) {
-      window.RecapPanel.showError('Configure your OpenAI API key to fact-check claims.');
+      window.GistifyPanel.showError('Configure your Claude API key to fact-check claims.');
       return;
     }
 
@@ -181,7 +181,7 @@
     const blob = new Blob([currentRun.summary || ''], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `recap_${safe}.txt`;
+    a.href = url; a.download = `gistify_${safe}.txt`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }
@@ -191,43 +191,38 @@
     if (!apiKey) return;
     const target = prompt('Translate summary to (language code, e.g. en, fr, es, de):', 'en');
     if (!target) return;
-    window.RecapPanel.showLoading('Translating…');
+    window.GistifyPanel.showLoading('Translating…');
     try {
-      const r = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-        body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          messages: [
-            { role: 'system', content: `Translate the following text to ${target}. Keep the bullet points and structure. Output translation only.` },
-            { role: 'user', content: currentRun.summary }
-          ],
-          temperature: 0.2, max_tokens: 1500
-        })
+      const d = await callClaude({
+        apiKey,
+        model: CLAUDE_MODELS.fast,
+        thinking: { type: 'disabled' },
+        maxTokens: 2000,
+        system: `Translate the following text to ${target}. Keep the bullet points and structure. Output translation only.`,
+        messages: [{ role: 'user', content: currentRun.summary }]
       });
-      const d = await r.json();
-      const t = d.choices[0]?.message?.content;
+      const t = claudeText(d);
       if (t) { currentRun.summary = t.trim(); renderCurrent(); }
       else renderCurrent();
     } catch (e) {
-      window.RecapPanel.showError('Translation failed: ' + e.message);
+      window.GistifyPanel.showError('Translation failed: ' + e.message);
     }
   }
 
   // ---------- event wiring ---------------------------------------------------
-  window.addEventListener('recap:summarize',  e => runSummarize({ length: e.detail?.length || 'normal' }));
-  window.addEventListener('recap:regenerate', () => runSummarize({ length: currentRun?.length || 'normal' }));
-  window.addEventListener('recap:fact-check', e => runFactCheck(e.detail?.claimId));
-  window.addEventListener('recap:copy',       copySummary);
-  window.addEventListener('recap:save',       saveSummary);
-  window.addEventListener('recap:translate',  translateSummary);
+  window.addEventListener('gistify:summarize',  e => runSummarize({ length: e.detail?.length || 'normal' }));
+  window.addEventListener('gistify:regenerate', () => runSummarize({ length: currentRun?.length || 'normal' }));
+  window.addEventListener('gistify:fact-check', e => runFactCheck(e.detail?.claimId));
+  window.addEventListener('gistify:copy',       copySummary);
+  window.addEventListener('gistify:save',       saveSummary);
+  window.addEventListener('gistify:translate',  translateSummary);
 
   // ---------- mount idle panel + override the existing dropdown call ---------
   function mountWhenReady() {
     const tryMount = () => {
       if (!document.querySelector('ytd-watch-metadata #bottom-row')) return false;
-      window.RecapPanel.mount();
-      window.RecapPanel.showIdle();
+      window.GistifyPanel.mount();
+      window.GistifyPanel.showIdle();
       return true;
     };
     if (tryMount()) return;
@@ -246,8 +241,8 @@
       currentRun = null;
       // give YT time to redraw #secondary
       setTimeout(() => {
-        if (!document.getElementById('recap-mount')) mountWhenReady();
-        else window.RecapPanel.showIdle();
+        if (!document.getElementById('gistify-mount')) mountWhenReady();
+        else window.GistifyPanel.showIdle();
       }, 1200);
     }
   }, 2000);
@@ -270,5 +265,5 @@
     }
   };
 
-  console.log('[Recap] handlers overridden, panel mounted');
+  console.log('[Gistify] handlers overridden, panel mounted');
 })();

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Recap</title>
+  <title>Gistify</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -114,18 +114,18 @@
     <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
       <path d="M12 2l1.5 5L18 8.5 13.5 10 12 15l-1.5-5L6 8.5 10.5 7z"/>
     </svg>
-    <span data-i18n="title">Recap Settings</span>
+    <span data-i18n="title">Gistify Settings</span>
   </h1>
 
   <div class="field" id="apiKeyField">
-    <label for="apiKeyInput" data-i18n="apiKeyLabel">OpenAI API Key</label>
+    <label for="apiKeyInput" data-i18n="apiKeyLabel">Claude API Key</label>
     <div id="configuredRow" class="configured-row" style="display:none;">
       <span class="check">✓</span>
       <span class="key-label" data-i18n="apiKeyConfigured">API key configured</span>
       <button class="secondary" id="modifyBtn" style="padding:4px 10px;font-size:12px;" data-i18n="modifyBtn">Modify</button>
     </div>
     <div id="inputRow" class="input-row">
-      <input type="password" id="apiKeyInput" data-i18n-placeholder="apiKeyPlaceholder" placeholder="sk-…" autocomplete="off">
+      <input type="password" id="apiKeyInput" data-i18n-placeholder="apiKeyPlaceholder" placeholder="sk-ant-…" autocomplete="off">
       <button id="toggleBtn" class="secondary" style="padding:8px 10px;">👁</button>
     </div>
     <button id="saveBtn" style="margin-top:8px;width:100%;" data-i18n="saveBtn">Save API Key</button>
