@@ -466,3 +466,151 @@
   .gistify-set-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--rcp-line); padding: 8px; }
   .gistify-set-nav-item { flex-shrink: 0; }
 }
+
+/* ============================================================================
+ * Structured summary (headline, sections, steps, pros/cons, callout…)
+ * ========================================================================= */
+.gistify-sum-section { padding: 16px 18px 18px; }
+.gistify-sum-section .gistify-sec-head { margin-bottom: 14px; }
+
+.gistify-sum { display: flex; flex-direction: column; gap: 18px; position: relative; }
+.gistify-sum.collapsed {
+  max-height: 520px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+          mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.gistify-sum.reveal > * { animation: gistify-rise .5s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes gistify-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .gistify-sum.reveal > * { animation: none; } }
+
+.gistify-sum-more {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 12px;
+  height: 28px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--rcp-line-strong); background: transparent;
+  color: var(--rcp-text-mid); font-size: 12px; font-weight: 500;
+}
+.gistify-sum-more:hover { color: var(--rcp-text); background: var(--rcp-bg-elev-2); }
+.gistify-sum-more svg { transition: transform .2s; }
+.gistify-sum-more.up svg { transform: rotate(180deg); }
+
+/* lead: headline + overview */
+.gistify-sum-lead { display: flex; flex-direction: column; gap: 6px; }
+.gistify-sum-headline {
+  margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; letter-spacing: -0.01em;
+  color: var(--rcp-text); text-wrap: pretty;
+}
+.gistify-sum-overview { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--rcp-text-mid); text-wrap: pretty; }
+.gistify-sum strong { color: var(--rcp-text); font-weight: 600; }
+
+/* section block */
+.gistify-sum-block { display: flex; flex-direction: column; gap: 8px; }
+.gistify-sum-block-head { display: flex; align-items: center; gap: 8px; }
+.gistify-sum-emoji {
+  width: 24px; height: 24px; flex: none; border-radius: 7px;
+  display: grid; place-items: center; font-size: 13px; line-height: 1;
+  background: var(--rcp-bg-elev-2); border: 1px solid var(--rcp-line);
+}
+.gistify-sum-title {
+  margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--rcp-text-mid);
+}
+.gistify-sum-text { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--rcp-text); text-wrap: pretty; }
+
+/* bullet lists (bullets / pros / cons) */
+.gistify-sum-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.gistify-sum-item {
+  display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; align-items: start;
+  margin: 0 -8px; padding: 6px 8px; border-radius: 8px;
+  font-size: 13.5px; line-height: 1.55; color: var(--rcp-text-mid);
+  transition: background .15s;
+}
+.gistify-sum-item:hover { background: var(--rcp-neutral-bg); }
+.gistify-sum-item-body { text-wrap: pretty; }
+.gistify-sum-label { color: var(--rcp-text); font-weight: 600; }
+.gistify-sum-label::after { content: " — "; color: var(--rcp-text-dim); font-weight: 400; }
+.gistify-sum-mark { height: 21px; display: grid; place-items: center; }
+.gistify-sum-mark.dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--rcp-accent); }
+.gistify-sum-mark svg { width: 16px; height: 16px; padding: 3px; border-radius: 50%; }
+.gistify-sum-mark.ok { color: var(--rcp-ok); }
+.gistify-sum-mark.ok svg { background: var(--rcp-ok-bg); }
+.gistify-sum-mark.bad { color: var(--rcp-bad); }
+.gistify-sum-mark.bad svg { background: var(--rcp-bad-bg); }
+
+/* timestamp chip → seeks the video */
+.gistify-sum-ts {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 1px;
+  height: 20px; padding: 0 7px; border: 0; border-radius: 6px;
+  background: var(--rcp-bg-elev-2); color: var(--rcp-text-dim);
+  font: 500 11px/1 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums;
+  transition: color .15s, background .15s;
+}
+.gistify-sum-ts svg { width: 8px; height: 8px; }
+.gistify-sum-item:hover .gistify-sum-ts, .gistify-sum-step:hover .gistify-sum-ts, .gistify-sum-ts:hover {
+  color: var(--rcp-accent); background: var(--rcp-accent-soft);
+}
+
+/* numbered steps with a connector line */
+.gistify-sum-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.gistify-sum-step {
+  position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 12px;
+  padding-bottom: 14px;
+}
+.gistify-sum-step:last-child { padding-bottom: 0; }
+.gistify-sum-step::before {
+  content: ""; position: absolute; left: 11.5px; top: 28px; bottom: 4px; width: 1px; background: var(--rcp-line-strong);
+}
+.gistify-sum-step:last-child::before { display: none; }
+.gistify-sum-step-n {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 11.5px; font-weight: 700; color: var(--rcp-accent); font-variant-numeric: tabular-nums;
+  background: var(--rcp-accent-soft); box-shadow: 0 0 0 1px var(--rcp-accent-bg) inset;
+}
+.gistify-sum-step-body { padding-top: 2px; }
+.gistify-sum-step-title { margin: 0 0 2px; font-size: 13.5px; line-height: 1.45; font-weight: 600; color: var(--rcp-text); }
+.gistify-sum-step-text { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--rcp-text-mid); text-wrap: pretty; }
+.gistify-sum-step .gistify-sum-ts { margin-top: 3px; }
+
+/* pros + cons side by side */
+.gistify-sum-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.gistify-sum-duo > .gistify-sum-block {
+  padding: 12px 14px 8px; border-radius: 10px;
+  background: var(--rcp-bg); border: 1px solid var(--rcp-line);
+}
+.gistify-sum-duo > [data-style="pros"] { box-shadow: inset 0 2px 0 var(--rcp-ok); }
+.gistify-sum-duo > [data-style="cons"] { box-shadow: inset 0 2px 0 var(--rcp-bad); }
+.gistify-sum-duo .gistify-sum-emoji { display: none; }
+.gistify-sum-duo > [data-style="pros"] .gistify-sum-title { color: var(--rcp-ok); }
+.gistify-sum-duo > [data-style="cons"] .gistify-sum-title { color: var(--rcp-bad); }
+
+/* quotes */
+.gistify-sum-quotes { display: flex; flex-direction: column; gap: 12px; }
+.gistify-sum-quote { margin: 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--rcp-accent); }
+.gistify-sum-quote blockquote { margin: 0; font-size: 14px; line-height: 1.55; font-style: italic; color: var(--rcp-text); }
+.gistify-sum-quote figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--rcp-text-dim); }
+.gistify-sum-quote figcaption:empty { display: none; }
+
+/* key takeaway callout */
+.gistify-sum-callout {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start;
+  padding: 14px 16px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--rcp-accent-soft), transparent 75%), var(--rcp-bg);
+  border: 1px solid var(--rcp-accent-bg);
+}
+.gistify-sum-callout-ico {
+  width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--rcp-accent), var(--rcp-accent-strong)); color: #fff;
+}
+.gistify-sum-callout-title {
+  margin: 1px 0 4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--rcp-accent);
+}
+.gistify-sum-callout-text { margin: 0; font-size: 14px; line-height: 1.6; font-weight: 500; color: var(--rcp-text); text-wrap: pretty; }
+.gistify-sum-callout .gistify-sum-list { margin-top: 6px; }
+.gistify-root[data-theme="light"] .gistify-sum-callout-title { color: oklch(0.55 0.12 220); }
+.gistify-root[data-theme="light"] .gistify-sum-duo > [data-style="pros"] .gistify-sum-title { color: oklch(0.55 0.14 150); }
+.gistify-root[data-theme="light"] .gistify-sum-duo > [data-style="cons"] .gistify-sum-title { color: oklch(0.55 0.16 25); }
+.gistify-sum-len {
+  display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 999px;
+  background: var(--rcp-bg-elev-2); color: var(--rcp-text-mid);
+  font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; text-transform: none;
+}

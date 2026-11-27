@@ -16,29 +16,12 @@
   function modeForLength(length) {
     if (length === 'tldr') return 'express';
     if (length === 'detailed') return 'detailed';
-    return 'detailed'; // 'normal' => use detailed for richer paragraph (existing pipeline)
+    return 'bullets'; // 'normal' => key points + takeaway
   }
   function lengthLabel(length) {
     if (length === 'tldr') return 'TL;DR';
     if (length === 'detailed') return 'Detailed';
     return 'Normal';
-  }
-
-  // strip emoji-heavy "DETAILED" template into a plain paragraph for our card UI.
-  // Falls back to raw text if no clear paragraph is found.
-  function summaryToParagraph(rawSummary) {
-    if (!rawSummary) return '';
-    // collapse the templated headings (lines starting with an emoji + uppercase word)
-    const lines = rawSummary.split('\n').map(l => l.trim()).filter(Boolean);
-    const prose = [];
-    for (const ln of lines) {
-      if (/^[•\-]/.test(ln)) prose.push(ln.replace(/^[•\-]\s*/, '• '));
-      else if (/^\d+\.\s/.test(ln)) prose.push(ln);
-      else if (/^[\p{Emoji}\p{Extended_Pictographic}]/u.test(ln)) continue; // skip section headers
-      else if (/^[A-ZÀ-ÖØ-Ý\s&'']{4,}$/.test(ln)) continue; // ALL-CAPS header
-      else prose.push(ln);
-    }
-    return prose.join('\n').trim() || rawSummary.trim();
   }
 
   // map our category names to display tags
@@ -90,43 +73,21 @@
       return;
     }
 
-    const paragraph = summaryToParagraph(summaryRes.summary);
-
-    // 3. simulate a brief streaming animation (UX polish; the API isn't streamed)
-    await streamInto(paragraph);
-
     currentRun.category = catRes.category || 'other';
     currentRun.factCheckable = !!catRes.factCheckable;
-    currentRun.summary = paragraph;
+    currentRun.summaryData = summaryRes.data || null; // structured → rendered as cards
+    currentRun.summary = summaryRes.summary;          // plain text → copy / save
     currentRun.claims = currentRun.factCheckable ? (extractRes.claims || []) : [];
     currentRun.quotes = extractRes.quotes || [];
 
     renderCurrent();
   }
 
-  // streams a finished string into the panel char-by-char for ~1.5s max
-  function streamInto(text) {
-    return new Promise(resolve => {
-      const total = text.length;
-      const targetMs = Math.min(1500, Math.max(600, total * 4));
-      const steps = 30;
-      const step = Math.ceil(total / steps);
-      let i = 0;
-      window.GistifyPanel.showStreaming('');
-      const tick = () => {
-        i = Math.min(total, i + step);
-        window.GistifyPanel.showStreaming(text.slice(0, i));
-        if (i >= total) return resolve();
-        setTimeout(tick, targetMs / steps);
-      };
-      setTimeout(tick, 80);
-    });
-  }
-
   function renderCurrent() {
     if (!currentRun) return;
     window.GistifyPanel.showResult({
       summary: currentRun.summary,
+      summaryData: currentRun.summaryData,
       claims: currentRun.claims,
       quotes: currentRun.quotes,
       category: CATEGORY_LABEL[currentRun.category] || '',
@@ -193,17 +154,35 @@
     if (!target) return;
     window.GistifyPanel.showLoading('Translating…');
     try {
-      const d = await callClaude({
-        apiKey,
-        model: CLAUDE_MODELS.fast,
-        thinking: { type: 'disabled' },
-        maxTokens: 2000,
-        system: `Translate the following text to ${target}. Keep the bullet points and structure. Output translation only.`,
-        messages: [{ role: 'user', content: currentRun.summary }]
-      });
-      const t = claudeText(d);
-      if (t) { currentRun.summary = t.trim(); renderCurrent(); }
-      else renderCurrent();
+      if (currentRun.summaryData) {
+        // translate the structured summary, keeping emoji / style / timestamps
+        const d = await callClaude({
+          apiKey,
+          model: CLAUDE_MODELS.fast,
+          thinking: { type: 'disabled' },
+          maxTokens: 4000,
+          outputFormat: { type: 'json_schema', schema: SUMMARY_SCHEMA },
+          system: `Translate every human-readable string of this JSON summary to ${target} (headline, overview, titles, labels, texts). Keep the "emoji", "style" and "ts" values unchanged and keep exactly the same structure.`,
+          messages: [{ role: 'user', content: JSON.stringify(currentRun.summaryData) }]
+        });
+        const translated = parseSummaryData(claudeText(d));
+        if (translated) {
+          currentRun.summaryData = translated;
+          currentRun.summary = summaryDataToText(translated);
+        }
+      } else {
+        const d = await callClaude({
+          apiKey,
+          model: CLAUDE_MODELS.fast,
+          thinking: { type: 'disabled' },
+          maxTokens: 2000,
+          system: `Translate the following text to ${target}. Keep the bullet points and structure. Output translation only.`,
+          messages: [{ role: 'user', content: currentRun.summary }]
+        });
+        const t = claudeText(d);
+        if (t) currentRun.summary = t.trim();
+      }
+      renderCurrent();
     } catch (e) {
       window.GistifyPanel.showError('Translation failed: ' + e.message);
     }

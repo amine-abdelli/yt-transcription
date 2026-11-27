@@ -7,7 +7,7 @@
  *   .showIdle()                           -> idle state with length picker + CTA
  *   .showLoading(msg?)                    -> shimmer skeletons + status line
  *   .showStreaming(text)                  -> partial paragraph w/ blinking caret
- *   .showResult({ summary, claims, quotes, category, lengthLabel })
+ *   .showResult({ summary, summaryData, claims, quotes, category, lengthLabel })
  *   .showError(msg)
  *   .close()
  *
@@ -626,30 +626,201 @@
     }
   }
 
+  // ---------- summary rendering ---------------------------------------------
+  // summaryData: { headline, overview, sections: [{ emoji, title, style, text, items: [{ label, text, ts }] }] }
+  // style ∈ bullets | steps | pros | cons | quotes | text | callout
+
+  // Inline **bold** → <strong>, built with DOM nodes (never innerHTML → XSS-safe)
+  function richText(str) {
+    const frag = document.createDocumentFragment();
+    String(str || '').split(/(\*\*[^*]+\*\*)/g).forEach(part => {
+      if (!part) return;
+      const m = part.match(/^\*\*([^*]+)\*\*$/);
+      frag.appendChild(m ? el('strong', null, m[1]) : document.createTextNode(part));
+    });
+    return frag;
+  }
+
+  function tsChip(ts) {
+    if (ts == null || ts === '') return null;
+    const sec = tsToSec(ts);
+    return el('button', {
+      class: 'gistify-sum-ts', title: 'Jump to ' + fmtTs(sec),
+      html: ICONS.play + '<span>' + fmtTs(sec) + '</span>',
+      onclick: () => seekVideo(sec)
+    });
+  }
+
+  function sumMarker(style) {
+    if (style === 'pros') return el('span', { class: 'gistify-sum-mark ok', html: ICONS.check });
+    if (style === 'cons') return el('span', { class: 'gistify-sum-mark bad', html: ICONS.cross });
+    return el('span', { class: 'gistify-sum-mark dot' });
+  }
+
+  function renderSumItems(style, items) {
+    if (!items || !items.length) return null;
+    if (style === 'steps') {
+      return el('ol', { class: 'gistify-sum-steps' }, ...items.map((it, i) =>
+        el('li', { class: 'gistify-sum-step' },
+          el('span', { class: 'gistify-sum-step-n' }, String(i + 1)),
+          el('div', { class: 'gistify-sum-step-body' },
+            it.label ? el('p', { class: 'gistify-sum-step-title' }, richText(it.label)) : null,
+            it.text ? el('p', { class: 'gistify-sum-step-text' }, richText(it.text)) : null
+          ),
+          tsChip(it.ts)
+        )));
+    }
+    if (style === 'quotes') {
+      return el('div', { class: 'gistify-sum-quotes' }, ...items.map(it =>
+        el('figure', { class: 'gistify-sum-quote' },
+          el('blockquote', null, '“' + String(it.text || '').replace(/^["“«]\s*|\s*["”»]$/g, '') + '”'),
+          el('figcaption', null,
+            it.label ? el('span', null, it.label) : null,
+            tsChip(it.ts)
+          )
+        )));
+    }
+    return el('ul', { class: 'gistify-sum-list' }, ...items.map(it =>
+      el('li', { class: 'gistify-sum-item' },
+        sumMarker(style),
+        el('span', { class: 'gistify-sum-item-body' },
+          it.label ? el('span', { class: 'gistify-sum-label' }, richText(it.label)) : null,
+          richText(it.text)
+        ),
+        tsChip(it.ts)
+      )));
+  }
+
+  function renderSumSection(s) {
+    if (s.style === 'callout') {
+      return el('aside', { class: 'gistify-sum-callout' },
+        el('span', { class: 'gistify-sum-callout-ico', html: ICONS.sparkle }),
+        el('div', null,
+          el('p', { class: 'gistify-sum-callout-title' }, s.title || 'Key takeaway'),
+          s.text ? el('p', { class: 'gistify-sum-callout-text' }, richText(s.text)) : null,
+          renderSumItems('bullets', s.items)
+        )
+      );
+    }
+    return el('section', { class: 'gistify-sum-block', 'data-style': s.style || 'bullets' },
+      (s.title || s.emoji) ? el('div', { class: 'gistify-sum-block-head' },
+        s.emoji ? el('span', { class: 'gistify-sum-emoji' }, s.emoji) : null,
+        el('h5', { class: 'gistify-sum-title' }, s.title || '')
+      ) : null,
+      s.text ? el('p', { class: 'gistify-sum-text' }, richText(s.text)) : null,
+      renderSumItems(s.style, s.items)
+    );
+  }
+
+  // Fallback: turn a plain-text summary (emoji headers, "•" bullets, **bold**) into the same blocks
+  function plainSummaryToData(text) {
+    const lead = [], sections = [];
+    let cur = null;
+    const flush = () => { if (cur && (cur.items.length || cur.text)) sections.push(cur); cur = null; };
+    String(text || '').split('\n').map(l => l.trim()).forEach(line => {
+      if (!line || /^[•\-*_—–\s]+$/.test(line)) return; // empty lines & separators (---, • --)
+      const emojiHead = line.match(/^(\p{Extended_Pictographic}️?)\s*\[?([^\]]{1,60}?)\]?$/u);
+      const mdHead = line.match(/^#{1,4}\s+(.+)$/) || line.match(/^\*\*([^*]{1,60})\*\*:?$/);
+      if (emojiHead || mdHead) {
+        flush();
+        cur = { emoji: emojiHead ? emojiHead[1] : '', title: (emojiHead ? emojiHead[2] : mdHead[1]).replace(/\*\*/g, ''), style: 'bullets', text: '', items: [] };
+        return;
+      }
+      const bullet = line.match(/^(?:[•\-*]|\d+[.)])\s+(.+)$/);
+      if (bullet) {
+        const isStep = /^\d+[.)]/.test(line);
+        if (!cur) cur = { emoji: '', title: '', style: 'bullets', text: '', items: [] };
+        if (isStep && !cur.items.length) cur.style = 'steps';
+        const m = bullet[1].match(/^\*\*([^*]+?)\*\*\s*[:—–-]?\s*(.+)$/);
+        cur.items.push(m ? { label: m[1].replace(/:$/, ''), text: m[2], ts: null } : { label: null, text: bullet[1], ts: null });
+        return;
+      }
+      if (cur && cur.items.length) { flush(); cur = { emoji: '', title: '', style: 'text', text: line, items: [] }; }
+      else if (cur) cur.text = cur.text ? cur.text + ' ' + line : line;
+      else lead.push(line);
+    });
+    flush();
+    return { headline: '', overview: lead.join(' '), sections };
+  }
+
+  function renderSummaryBody(data, fallbackText, animate) {
+    if (!data || !(data.headline || data.overview || (data.sections || []).length)) {
+      data = plainSummaryToData(fallbackText);
+    }
+    const body = el('div', { class: 'gistify-sum' + (animate ? ' reveal' : '') });
+    const nodes = [];
+    if (data.headline || data.overview) {
+      nodes.push(el('div', { class: 'gistify-sum-lead' },
+        data.headline ? el('p', { class: 'gistify-sum-headline' }, richText(data.headline)) : null,
+        data.overview ? el('p', { class: 'gistify-sum-overview' }, richText(data.overview)) : null
+      ));
+    }
+    const sections = data.sections || [];
+    for (let i = 0; i < sections.length; i++) {
+      const s = sections[i], next = sections[i + 1];
+      if (s.style === 'pros' && next && next.style === 'cons') {
+        nodes.push(el('div', { class: 'gistify-sum-duo' }, renderSumSection(s), renderSumSection(next)));
+        i++;
+      } else {
+        nodes.push(renderSumSection(s));
+      }
+    }
+    nodes.forEach((n, i) => { n.style.setProperty('--i', i); body.appendChild(n); });
+    return body;
+  }
+
+  // Long summaries are collapsed behind a "Show full summary" toggle (state kept across re-renders)
+  let sumKey = null, sumExpanded = false;
+  function makeCollapsible(body) {
+    requestAnimationFrame(() => {
+      if (!body.isConnected || body.scrollHeight < 700) return;
+      body.classList.toggle('collapsed', !sumExpanded);
+      const label = () => sumExpanded ? 'Show less' : 'Show full summary';
+      const btn = el('button', {
+        class: 'gistify-sum-more' + (sumExpanded ? ' up' : ''),
+        html: '<span>' + label() + '</span>' + ICONS.chevron,
+        onclick: () => {
+          sumExpanded = !sumExpanded;
+          body.classList.toggle('collapsed', !sumExpanded);
+          btn.classList.toggle('up', sumExpanded);
+          btn.querySelector('span').textContent = label();
+        }
+      });
+      body.after(btn);
+    });
+  }
+
   // ---------- result / claims ------------------------------------------------
   // claims: [{ id, text, ts, verdict?, note?, sources?: [{name, domain, date}] }]
   // quotes: [{ text, speaker?, role?, ts? }]
-  function renderResult({ summary, claims, quotes, category, lengthLabel }) {
+  function renderResult({ summary, summaryData, claims, quotes, category, lengthLabel }) {
     ensureRoot();
     panel.setAttribute('data-state', 'done');
     panel.innerHTML = '';
     panel.appendChild(setHead(category));
 
-    // Summary section
-    panel.appendChild(el('section', { class: 'gistify-section' },
+    // Summary section (structured: headline, sections, takeaway…)
+    const isNewSummary = summary !== sumKey;
+    if (isNewSummary) { sumKey = summary; sumExpanded = false; }
+    const sumBody = renderSummaryBody(summaryData, summary, isNewSummary);
+    panel.appendChild(el('section', { class: 'gistify-section gistify-sum-section' },
       el('div', { class: 'gistify-sec-head' },
-        el('h4', { class: 'gistify-sec-title' }, lengthLabel || 'Summary'),
+        el('h4', { class: 'gistify-sec-title' }, 'Summary',
+          lengthLabel ? el('span', { class: 'gistify-sum-len' }, lengthLabel) : null
+        ),
         el('div', { class: 'gistify-sec-actions' },
-          el('button', { class: 'gistify-mini', html: ICONS.copy + '<span>Copy</span>', onclick: () => {
-            navigator.clipboard.writeText(summary || '').then(() => flash(this));
+          el('button', { class: 'gistify-mini', html: ICONS.copy + '<span>Copy</span>', onclick: (e) => {
+            const btn = e.currentTarget;
+            navigator.clipboard.writeText(summary || '').then(() => flash(btn));
             fire('gistify:copy');
           }}),
           el('button', { class: 'gistify-mini', html: ICONS.save + '<span>Save</span>', onclick: () => fire('gistify:save') }),
           el('button', { class: 'gistify-mini', html: ICONS.translate + '<span>Translate</span>', onclick: () => fire('gistify:translate') })
         )
       ),
-      el('p', { class: 'gistify-paragraph' }, summary || '')
+      sumBody
     ));
+    makeCollapsible(sumBody);
 
     // Claims (only if news/info-style content)
     if (claims && claims.length) {

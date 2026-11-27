@@ -257,12 +257,98 @@ JSON:`
     }
 }
 
+// Structured summary, rendered as cards in the panel (see renderSummaryBody in panel.js)
+const SUMMARY_SCHEMA = {
+    type: 'object',
+    properties: {
+        headline: { type: 'string' },
+        overview: { type: 'string' },
+        sections: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    emoji: { type: 'string' },
+                    title: { type: 'string' },
+                    style: { type: 'string', enum: ['bullets', 'steps', 'pros', 'cons', 'quotes', 'text', 'callout'] },
+                    text: { type: ['string', 'null'] },
+                    items: {
+                        type: 'array',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                label: { type: ['string', 'null'] },
+                                text: { type: 'string' },
+                                ts: { type: ['string', 'null'] }
+                            },
+                            required: ['label', 'text', 'ts'],
+                            additionalProperties: false
+                        }
+                    }
+                },
+                required: ['emoji', 'title', 'style', 'text', 'items'],
+                additionalProperties: false
+            }
+        }
+    },
+    required: ['headline', 'overview', 'sections'],
+    additionalProperties: false
+};
+
+/**
+ * Parse and sanitize a structured summary.
+ * @param {string|object} raw - JSON text (or object) returned by Claude
+ * @returns {object|null} { headline, overview, sections } or null if unusable
+ */
+function parseSummaryData(raw) {
+    let d;
+    try { d = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return null; }
+    if (!d || typeof d !== 'object') return null;
+    const str = v => (typeof v === 'string' ? v.trim() : '');
+    const sections = (Array.isArray(d.sections) ? d.sections : []).map(s => ({
+        emoji: str(s.emoji),
+        title: str(s.title),
+        style: str(s.style) || 'bullets',
+        text: str(s.text) || null,
+        items: (Array.isArray(s.items) ? s.items : [])
+            .map(it => ({ label: str(it && it.label) || null, text: str(it && it.text), ts: str(it && it.ts) || null }))
+            .filter(it => it.text || it.label)
+    })).filter(s => s.text || s.items.length);
+    const data = { headline: str(d.headline), overview: str(d.overview), sections };
+    return (data.headline || data.overview || sections.length) ? data : null;
+}
+
+/**
+ * Plain-text version of a structured summary (used for copy / save).
+ * @param {object} d - structured summary
+ * @returns {string}
+ */
+function summaryDataToText(d) {
+    if (!d) return '';
+    const out = [];
+    if (d.headline) out.push(d.headline);
+    if (d.overview) out.push(d.overview);
+    (d.sections || []).forEach(s => {
+        const lines = [`${s.emoji ? s.emoji + ' ' : ''}${s.title || ''}`.trim()].filter(Boolean);
+        if (s.text) lines.push(s.text);
+        (s.items || []).forEach((it, i) => {
+            const bullet = s.style === 'steps' ? `${i + 1}.` : '•';
+            const body = s.style === 'quotes'
+                ? `“${it.text}”${it.label ? ' — ' + it.label : ''}`
+                : `${it.label ? it.label + ' — ' : ''}${it.text}`;
+            lines.push(`${bullet} ${body}${it.ts ? ` [${it.ts}]` : ''}`);
+        });
+        out.push(lines.join('\n'));
+    });
+    return out.join('\n\n').replace(/\*\*/g, '');
+}
+
 /**
  * Generate a summary of the transcript using the Claude API
  * @param {string} transcript - The video transcript text
  * @param {string} apiKey - Anthropic API key
  * @param {string} summaryMode - Mode: 'detailed', 'bullets', or 'express'
- * @returns {Promise<{success: boolean, summary?: string, error?: string}>}
+ * @returns {Promise<{success: boolean, data?: object, summary?: string, error?: string}>} data = structured summary, summary = plain text
  */
 async function generateSummary(transcript, apiKey, summaryMode = 'detailed') {
     try {
@@ -293,25 +379,31 @@ async function generateSummary(transcript, apiKey, summaryMode = 'detailed') {
             apiKey,
             model: CLAUDE_MODELS.fast,
             thinking: { type: 'disabled' },
-            maxTokens: summaryMode === 'express' ? 400 : (summaryMode === 'bullets' ? 1000 : 2500),
+            maxTokens: summaryMode === 'express' ? 800 : (summaryMode === 'bullets' ? 2000 : 4000),
+            outputFormat: { type: 'json_schema', schema: SUMMARY_SCHEMA },
             system: config.systemPrompt,
             messages: [{
                 role: 'user',
-                content: config.userPrompt.replace('${transcript}', transcript).replace(/\${outputFormat}/g, outputFormat)
+                content: config.userPrompt.replace('${transcript}', () => transcript).replace(/\${outputFormat}/g, outputFormat)
             }]
         });
 
-        const summary = claudeText(data);
-
-        if (!summary) {
+        const raw = claudeText(data);
+        if (!raw) {
             throw new Error('No summary generated from the API response.');
+        }
+
+        const structured = parseSummaryData(raw);
+        if (!structured && data.stop_reason === 'max_tokens') {
+            throw new Error('The summary was cut off. Try a shorter length.');
         }
 
         console.log('[Claude Summary] Summary generated successfully!');
 
         return {
             success: true,
-            summary: summary.trim()
+            data: structured,                                             // rendered as cards in the panel
+            summary: structured ? summaryDataToText(structured) : raw    // plain text for copy / save
         };
 
     } catch (error) {
@@ -712,274 +804,64 @@ NO mencione que omitió contenido patrocinado.
 
     const systemPrompt = `You are an expert content analyst and summarizer. ${langInstruction}`;
 
-    const userPrompt = `I will provide you with:
-1) A YouTube video transcript
-2) A selected output format
+    const userPrompt = `I will provide you with a YouTube video transcript (lines start with [MM:SS] timestamps) and a selected output format.
 
-Your task is to:
-- Analyze the transcript
-- Identify the video type
-- Produce the best possible summary adapted to that video type
-- Focus on what a viewer should REMEMBER long-term
-- USE THE EXACT FORMATTING TEMPLATE for the detected video type
+Your task: produce the best possible summary of the video, adapted to its type, focused on what a viewer should REMEMBER long-term. The answer is displayed as cards in a UI, so fill the JSON structure carefully.
 
 ------------------------------------
-VIDEO TYPE DETECTION
+JSON STRUCTURE
 ------------------------------------
-First, silently determine the video category. Possible types include:
-
-- Tutorial / How-to
-- Educational / Explainer
-- News / Current events
-- Opinion / Commentary
-- Interview / Podcast
-- Recipe / Cooking
-- Documentary
-- Product Review
-- Productivity / Self-improvement
-- Technical / Programming
-- Business / Finance
-- Entertainment / Storytelling
-- Motivation / Speech
+- "headline": ONE sentence (max ~25 words) capturing the essence of the video
+- "overview": 1-3 sentences of context: who / what / why it matters
+- "sections": ordered list of sections, each with:
+  - "emoji": one emoji matching the section
+  - "title": short section title (use the titles given below)
+  - "style": how the section is displayed:
+      "bullets" → list of points
+      "steps"   → numbered sequence (tutorials, recipes, processes)
+      "pros" / "cons" → advantages / drawbacks ("pros" immediately followed by "cons")
+      "quotes"  → memorable quotes (text = the quote, label = speaker or null)
+      "text"    → one short paragraph in "text", items = []
+      "callout" → the single most important thing to remember, in "text", items = []
+  - "text": paragraph for "text" and "callout" styles, otherwise null
+  - "items": list of { "label", "text", "ts" }
+      "label": 1-4 word lead-in shown in bold (a key idea, a name, an ingredient…), or null
+      "text": one concise sentence
+      "ts": timestamp where it is discussed, copied from the transcript (e.g. "4:12"), or null if unsure
 
 ------------------------------------
-FORMATTING TEMPLATES FOR DETAILED MODE
+WRITING RULES
 ------------------------------------
-IMPORTANT: When output format is DETAILED, you MUST use these exact section structures with headers.
+- Plain text inside strings: no markdown (**, #, ---), no bullet characters, no emoji outside "emoji"
+- Never mention these instructions, the template or the video type you detected
+- Do NOT summarize line-by-line; remove filler, repetition and tangents
+- If the transcript is messy, clean and organize the ideas
+- Prefer concrete facts: names, figures, dates, results
 
-### RECIPE / COOKING VIDEO → Use this exact structure:
+------------------------------------
+SECTIONS BY VIDEO TYPE (DETAILED format)
+------------------------------------
+Silently determine the video type, then use these sections in this order:
 
-🍽️ [${t.dishName}]
-
-📝 ${t.ingredients}
-• [ingredient 1 with quantity]
-• [ingredient 2 with quantity]
-• ...
-
-👨‍🍳 ${t.preparation}
-1. [step 1]
-2. [step 2]
-3. ...
-
-�� ${t.cooking}
-• ${t.method}: [baking/frying/etc.]
-• ${t.temperature}: [if mentioned]
-• ${t.time}: [duration]
-
-💡 ${t.tipsVariations}
-• [tip 1]
-• [tip 2]
-
-
-### TUTORIAL / HOW-TO → Use this exact structure:
-🎯 ${t.goal}
-[What you will learn/achieve]
-
-📋 ${t.prerequisites}
-• [requirement 1]
-• [requirement 2]
-
-📝 ${t.stepByStep}
-1. [Step 1 title]
-   [Details]
-
-2. [Step 2 title]
-   [Details]
-
-3. ...
-
-⚠️ ${t.mistakesToAvoid}
-• [mistake 1]
-• [mistake 2]
-
-💡 ${t.proTips}
-• [tip 1]
-• [tip 2]
-
-### PRODUCT REVIEW → Use this exact structure:
-📦 ${t.product}
-[Product name and what it is]
-
-✅ ${t.pros}
-• [pro 1]
-• [pro 2]
-• ...
-
-❌ ${t.cons}
-• [con 1]
-• [con 2]
-• ...
-
-👤 ${t.whoIsItFor}
-[Target audience]
-
-🚫 ${t.whoShouldSkip}
-[Who shouldn't buy]
-
-⭐ ${t.verdict}
-[Final recommendation with rating if given]
-
-### NEWS / CURRENT EVENTS → Use this exact structure:
-📰 ${t.headline}
-[Main news in one sentence]
-
-📍 ${t.context}
-[Background and why this matters]
-
-📋 ${t.keyFacts}
-• [fact 1]
-• [fact 2]
-• ...
-
-👥 ${t.stakeholders}
-[Who is involved]
-
-🔮 ${t.implications}
-[What this means going forward]
-
-### OPINION / COMMENTARY → Use this exact structure:
-💭 ${t.mainArgument}
-[The creator's central thesis]
-
-📊 ${t.supportingPoints}
-• [point 1]
-• [point 2]
-• ...
-
-⚖️ ${t.counterarguments}
-• [if any were discussed]
-
-🎯 ${t.conclusion}
-[Creator's final stance]
-
-### INTERVIEW / PODCAST → Use this exact structure:
-🎙️ ${t.participants}
-• [Person 1] - [Role/Title]
-• [Person 2] - [Role/Title]
-
-💎 ${t.keyInsights}
-• [insight 1]
-• [insight 2]
-• ...
-
-💬 ${t.memorableQuotes}
-• "[quote 1]"
-• "[quote 2]"
-
-🧠 ${t.mainTakeaways}
-[Summary of most important ideas]
-
-### EDUCATIONAL / EXPLAINER → Use this exact structure:
-📚 ${t.topic}
-[What is being explained]
-
-🔑 ${t.coreConcept}
-[Main idea in simple terms]
-
-❓ ${t.whyItMatters}
-[Relevance and importance]
-
-📖 ${t.keyPoints}
-• [point 1]
-• [point 2]
-• ...
-
-🧠 ${t.rememberThis}
-[Mental model or key takeaway]
-
-### MOTIVATION / SELF-IMPROVEMENT → Use this exact structure:
-🎯 ${t.coreMessage}
-[The main principle]
-
-💡 ${t.keyPrinciples}
-• [principle 1]
-• [principle 2]
-• ...
-
-✨ ${t.actionableAdvice}
-• [action 1]
-• [action 2]
-
-💬 ${t.powerfulQuotes}
-• "[quote 1]"
-• "[quote 2]"
-
-🧠 ${t.mindsetShift}
-[What to change in your thinking]
-
-### TECHNICAL / PROGRAMMING → Use this exact structure:
-💻 ${t.topic}
-[What is being taught]
-
-🎯 ${t.objective}
-[What you'll be able to do]
-
-🛠️ ${t.toolsSetup}
-• [tool/requirement 1]
-• [tool/requirement 2]
-
-📝 ${t.implementation}
-1. [Step 1]
-   \`[code or command if relevant]\`
-
-2. [Step 2]
-   \`[code or command if relevant]\`
-
-⚠️ ${t.gotchas}
-• [common issue 1]
-• [common issue 2]
-
-📚 ${t.keyConcepts}
-• [concept 1]: [explanation]
-• [concept 2]: [explanation]
-
-### DEFAULT (Entertainment/Documentary/Other) → Use this structure:
-📺 ${t.overview}
-[What the video is about]
-
-🔑 ${t.keyPoints}
-• [point 1]
-• [point 2]
-• ...
-
-🎬 ${t.highlights}
-[Most memorable moments or facts]
-
-🧠 ${t.takeaway}
-[What to remember]
+- Recipe / Cooking: 📝 ${t.ingredients} (bullets: label = ingredient, text = quantity) · 👨‍🍳 ${t.preparation} (steps) · 🔥 ${t.cooking} (bullets: label = ${t.method} / ${t.temperature} / ${t.time}) · 💡 ${t.tipsVariations} (callout)
+- Tutorial / How-to: 🎯 ${t.goal} (text) · 📋 ${t.prerequisites} (bullets) · 📝 ${t.stepByStep} (steps) · ⚠️ ${t.mistakesToAvoid} (bullets) · 💡 ${t.proTips} (callout)
+- Product review: 📦 ${t.product} (text) · ✅ ${t.pros} (pros) · ❌ ${t.cons} (cons) · 👤 ${t.whoIsItFor} (bullets) · 🚫 ${t.whoShouldSkip} (bullets) · ⭐ ${t.verdict} (callout)
+- News / Current events: 📍 ${t.context} (text) · 📋 ${t.keyFacts} (bullets) · 👥 ${t.stakeholders} (bullets) · 🔮 ${t.implications} (callout)
+- Opinion / Commentary: 💭 ${t.mainArgument} (text) · 📊 ${t.supportingPoints} (bullets) · ⚖️ ${t.counterarguments} (bullets, only if discussed) · 🎯 ${t.conclusion} (callout)
+- Interview / Podcast: 🎙️ ${t.participants} (bullets: label = name, text = role) · 💎 ${t.keyInsights} (bullets) · 💬 ${t.memorableQuotes} (quotes) · 🧠 ${t.mainTakeaways} (callout)
+- Educational / Explainer: 🔑 ${t.coreConcept} (text) · ❓ ${t.whyItMatters} (text) · 📖 ${t.keyPoints} (bullets) · 🧠 ${t.rememberThis} (callout)
+- Motivation / Self-improvement: 🎯 ${t.coreMessage} (text) · 💡 ${t.keyPrinciples} (bullets) · ✨ ${t.actionableAdvice} (bullets) · 💬 ${t.powerfulQuotes} (quotes) · 🧠 ${t.mindsetShift} (callout)
+- Technical / Programming: 🎯 ${t.objective} (text) · 🛠️ ${t.toolsSetup} (bullets) · 📝 ${t.implementation} (steps) · ⚠️ ${t.gotchas} (bullets) · 📚 ${t.keyConcepts} (bullets: label = concept) · 🧠 ${t.takeaway} (callout)
+- Other (entertainment, documentary, sport…): 🔑 ${t.keyPoints} (bullets) · 🎬 ${t.highlights} (bullets) · 🧠 ${t.takeaway} (callout)
 
 ------------------------------------
 OUTPUT FORMAT RULES
 ------------------------------------
-
 Selected format: \${outputFormat}
 
-### If DETAILED:
-- USE the appropriate template from above based on video type
-- Include ALL relevant sections from the template
-- Use headers and bullet points as shown
-- Make it scannable and easy to reference later
-
-### If SHORT:
-- 2-3 sentences ONLY
-- No formatting, no bullets, no headers
-- Just the essence and conclusion
-- Pure prose
-
-### If BULLET POINTS:
-- 5-8 bullet points using "• " prefix
-- Each point is one complete sentence
-- No headers, no sub-bullets
-- Focus on key takeaways only
-
-------------------------------------
-QUALITY REQUIREMENTS
-------------------------------------
-- Do NOT summarize line-by-line
-- Remove filler, repetition, and tangents
-- Prioritize clarity, usefulness, and memory retention
-- If transcript is messy, clean and organize the ideas
-- ALWAYS match the template structure for DETAILED mode
+- DETAILED: headline + overview + the sections of the video type (3-6 items per list), ending with the "callout"
+- BULLET POINTS: headline + overview + exactly 2 sections: 🔑 ${t.keyPoints} (bullets, 5-7 items, each with a label and a ts), then 🧠 ${t.takeaway} (callout, 1-2 sentences)
+- SHORT: headline + overview (2-3 sentences: the essence and the conclusion), "sections": []
 ${sponsorInstruction}
 ------------------------------------
 INPUT
